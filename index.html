@@ -5,16 +5,23 @@
 <title>12사도 : 성을 지켜라</title>
 <style>
   html, body { margin:0; padding:0; background:#0a0518; height:100%; width:100%; overflow:hidden;
-    font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif; }
+    font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
   body { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; }
   canvas { display:block; background:#1a0f30; border:4px solid #f5d742; border-radius:14px;
-    box-shadow:0 0 60px rgba(245,215,66,0.4); cursor:pointer; max-width:98vw; max-height:90vh; }
-  #hint { color:#aaa; text-align:center; margin-top:12px; font-size:13px; }
+    box-shadow:0 0 60px rgba(245,215,66,0.4); cursor:pointer; max-width:98vw; max-height:90vh;
+    touch-action:none; }
+  #hint { color:#aaa; text-align:center; margin-top:12px; font-size:13px; padding:0 10px; }
+  #name-input { display:none; position:fixed; background:rgba(0,0,0,0.78);
+    color:#fde047; border:3px solid #fde047; border-radius:10px;
+    padding:10px 16px; font-size:26px; font-family:monospace; text-align:center;
+    outline:none; z-index:100; box-sizing:border-box; letter-spacing:2px; }
 </style>
 </head>
 <body>
   <canvas id="game" width="960" height="600"></canvas>
-  <div id="hint">마우스 선택 · 화살표 이동 · SPACE 하나님의 빛 · 무기는 자동 발사</div>
+  <input id="name-input" type="text" maxlength="10" autocomplete="off" placeholder="이니셜 (최대 10자)">
+  <div id="hint">터치/마우스 조작 가능 · 좌우 이동 · ✨ 하나님의 빛 · 무기 자동 발사</div>
 <script>
 (() => {
   const cvs = document.getElementById('game');
@@ -51,6 +58,13 @@
     devil: { label:'사악한 악마', hp:900, spd:8, size:46, color:'#7f1d1d', reward:80, dmg:45, fly:false },
   };
 
+  // 온스크린 버튼 좌표 (터치/마우스 공용)
+  const BTNS = {
+    left:    { x: 20,  y: 505, w: 108, h: 85 },
+    right:   { x: 138, y: 505, w: 108, h: 85 },
+    special: { x: W-128, y: 505, w: 108, h: 85 },
+  };
+
   // ==== 게임 상태 ====
   const G = {
     state:'TITLE', sel:0,
@@ -65,6 +79,7 @@
     flash:0,
     px:115, py:342,
     keys:{},
+    btnLeft:false, btnRight:false,
     light:0, lightCd:0,
     bossSpawned:false,
     nameInput:'',
@@ -98,39 +113,100 @@
     return top;
   }
 
-  // ==== 입력 ====
-  cvs.addEventListener('mousemove', e => {
+  // ==== 입력: 포인터(터치+마우스 통합) + 키보드 ====
+  const pointers = new Map();
+
+  function canvasCoords(clientX, clientY){
     const r = cvs.getBoundingClientRect();
-    G.mx = (e.clientX - r.left) * (W / r.width);
-    G.my = (e.clientY - r.top) * (H / r.height);
-  });
-  cvs.addEventListener('mousedown', () => { G.click = true; });
-  window.addEventListener('keydown', e => {
-    // 이름 입력 중에는 텍스트 입력 처리
-    if(G.state === 'NAME_ENTRY'){
-      if(e.code === 'Enter' || e.code === 'NumpadEnter'){
-        if(G.nameInput.trim().length > 0) submitName();
-        e.preventDefault();
-        return;
-      }
-      if(e.code === 'Backspace'){
-        G.nameInput = G.nameInput.slice(0, -1);
-        e.preventDefault();
-        return;
-      }
-      if(e.key && e.key.length === 1 && G.nameInput.length < 10){
-        if(/^[A-Za-z0-9가-힣 _\-!@#$%&*.?]$/.test(e.key)){
-          G.nameInput += e.key;
-        }
-        e.preventDefault();
-        return;
-      }
-      return;
+    return {
+      x: (clientX - r.left) * (W / r.width),
+      y: (clientY - r.top) * (H / r.height),
+    };
+  }
+  function ptInBtn(p, b){
+    return p.x >= b.x && p.x <= b.x+b.w && p.y >= b.y && p.y <= b.y+b.h;
+  }
+  function updateHeldButtons(){
+    G.btnLeft = false;
+    G.btnRight = false;
+    if(G.state !== 'PLAYING') return;
+    for(const p of pointers.values()){
+      if(ptInBtn(p, BTNS.left))  G.btnLeft = true;
+      if(ptInBtn(p, BTNS.right)) G.btnRight = true;
     }
+  }
+
+  cvs.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const c = canvasCoords(e.clientX, e.clientY);
+    pointers.set(e.pointerId, c);
+    G.mx = c.x; G.my = c.y;
+    G.click = true;
+    if(G.state === 'PLAYING' && ptInBtn(c, BTNS.special)){
+      castGodsLight();
+    }
+    if(G.state === 'NAME_ENTRY'){
+      try { nameInputEl.focus(); } catch(err){}
+    }
+    updateHeldButtons();
+  });
+  cvs.addEventListener('pointermove', e => {
+    const c = canvasCoords(e.clientX, e.clientY);
+    G.mx = c.x; G.my = c.y;
+    if(pointers.has(e.pointerId)){
+      pointers.set(e.pointerId, c);
+      updateHeldButtons();
+    }
+  });
+  window.addEventListener('pointermove', e => {
+    if(!pointers.has(e.pointerId)) return;
+    const c = canvasCoords(e.clientX, e.clientY);
+    pointers.set(e.pointerId, c);
+    G.mx = c.x; G.my = c.y;
+    updateHeldButtons();
+  });
+  const releasePointer = e => {
+    pointers.delete(e.pointerId);
+    updateHeldButtons();
+  };
+  window.addEventListener('pointerup', releasePointer);
+  window.addEventListener('pointercancel', releasePointer);
+  cvs.addEventListener('contextmenu', e => e.preventDefault());
+
+  window.addEventListener('keydown', e => {
+    if(G.state === 'NAME_ENTRY') return; // HTML input 이 처리
     G.keys[e.code] = true;
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
   });
   window.addEventListener('keyup', e => { G.keys[e.code] = false; });
+
+  // ==== 모바일 이름 입력 (HTML input 오버레이) ====
+  const nameInputEl = document.getElementById('name-input');
+  nameInputEl.addEventListener('input', () => {
+    G.nameInput = nameInputEl.value.slice(0, 10);
+  });
+  nameInputEl.addEventListener('keydown', e => {
+    if(e.code === 'Enter' || e.code === 'NumpadEnter'){
+      if(G.nameInput.trim().length > 0) submitName();
+      e.preventDefault();
+    }
+    e.stopPropagation();
+  });
+  function layoutNameInput(){
+    if(G.state !== 'NAME_ENTRY'){
+      if(nameInputEl.style.display !== 'none') nameInputEl.style.display = 'none';
+      return;
+    }
+    const r = cvs.getBoundingClientRect();
+    const scale = r.width / W;
+    const w = Math.max(220, Math.min(380, 420*scale));
+    const cy = r.top + 300*scale; // 캔버스 y=300 위치
+    nameInputEl.style.display = 'block';
+    nameInputEl.style.left = (r.left + r.width/2 - w/2) + 'px';
+    nameInputEl.style.top  = cy + 'px';
+    nameInputEl.style.width  = w + 'px';
+    nameInputEl.style.fontSize = Math.max(20, Math.floor(32*scale)) + 'px';
+  }
 
   // ==== 헬퍼 ====
   function roundRect(x,y,w,h,r,fill=true,stroke=false){
@@ -862,37 +938,61 @@
       ctx.textBaseline='middle';
     }
 
-    // 하단 정보
+    // 중앙 정보 패널
     const a = APOSTLES[G.sel];
-    ctx.textAlign='left';
-    ctx.fillStyle='rgba(0,0,0,0.6)';
-    ctx.fillRect(250,550,470,44);
-    ctx.fillStyle='#fff';
-    ctx.font='bold 14px sans-serif';
-    ctx.fillText(`${a.name} · ${a.wn}`, 265, 566);
-    ctx.font='12px sans-serif';
+    const ix = 262, iy = 508, iw = W-262-138, ih = 78;
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    roundRect(ix, iy, iw, ih, 10, true);
+    ctx.strokeStyle='rgba(253,224,71,0.35)';
+    ctx.lineWidth=1;
+    roundRect(ix, iy, iw, ih, 10, false, true);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillStyle='#fde047';
-    ctx.fillText(`공격 x${G.upg.dmg.toFixed(2)}  무기 ${G.upg.cnt}  공속 x${G.upg.spd.toFixed(2)}`, 265, 583);
+    ctx.font='bold 17px sans-serif';
+    ctx.fillText(`${a.name} · ${a.wn}`, ix+iw/2, iy+24);
     ctx.fillStyle='#cbd5e1';
-    ctx.fillText(`← → ↑ ↓ 이동`, 480, 566);
-    ctx.fillText(`SPACE 하나님의 빛 (은총 10)`, 480, 583);
+    ctx.font='bold 13px sans-serif';
+    ctx.fillText(`공격 x${G.upg.dmg.toFixed(2)}   무기 ${G.upg.cnt}   공속 x${G.upg.spd.toFixed(2)}`, ix+iw/2, iy+48);
+    ctx.fillStyle='rgba(255,255,255,0.55)';
+    ctx.font='11px sans-serif';
+    ctx.fillText('◀▶ 이동버튼 또는 화살표키', ix+iw/2, iy+66);
 
-    // 스페셜 버튼
-    const sx = 740, sy = 548, sw = 200, sh = 50;
+    // 온스크린 컨트롤 버튼
+    drawControlButton(BTNS.left,  '◀', '이동',   G.btnLeft,  false);
+    drawControlButton(BTNS.right, '▶', '이동',   G.btnRight, false);
     const canCast = G.grace >= 10 && G.lightCd <= 0;
-    ctx.fillStyle = canCast ? 'rgba(253,224,71,0.3)' : 'rgba(60,60,60,0.5)';
-    roundRect(sx, sy, sw, sh, 10, true);
-    ctx.strokeStyle = canCast ? '#fde047' : '#4b5563';
-    ctx.lineWidth = 2;
-    roundRect(sx, sy, sw, sh, 10, false, true);
-    ctx.fillStyle = canCast ? '#fde047' : '#6b7280';
-    ctx.font = 'bold 30px sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('✨', sx+12, sy+sh/2);
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('하나님의 빛', sx+50, sy+sh/2 - 8);
-    ctx.font = '11px sans-serif';
-    ctx.fillText(G.lightCd>0 ? `쿨다운 ${G.lightCd.toFixed(1)}s` : 'SPACE · 은총 10', sx+50, sy+sh/2 + 8);
+    const specialSub = G.lightCd>0 ? `쿨 ${G.lightCd.toFixed(1)}s` : `은총 10`;
+    drawControlButton(BTNS.special, '✨', '하나님의 빛', canCast && pointersInSpecial(), !canCast, specialSub);
+  }
+
+  function pointersInSpecial(){
+    for(const p of pointers.values()){
+      if(ptInBtn(p, BTNS.special)) return true;
+    }
+    return false;
+  }
+
+  function drawControlButton(b, icon, label, active, disabled, sub=''){
+    ctx.save();
+    const fill = disabled ? 'rgba(60,60,60,0.55)'
+                          : (active ? 'rgba(253,224,71,0.45)' : 'rgba(15,10,30,0.72)');
+    ctx.fillStyle = fill;
+    roundRect(b.x, b.y, b.w, b.h, 14, true);
+    ctx.strokeStyle = disabled ? '#4b5563' : (active ? '#fde047' : '#818cf8');
+    ctx.lineWidth = 3;
+    roundRect(b.x, b.y, b.w, b.h, 14, false, true);
+    ctx.fillStyle = disabled ? '#6b7280' : '#fde047';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='bold 42px sans-serif';
+    ctx.fillText(icon, b.x + b.w/2, b.y + b.h/2 - 6);
+    ctx.fillStyle = disabled ? '#6b7280' : '#cbd5e1';
+    ctx.font='bold 12px sans-serif';
+    ctx.fillText(label, b.x + b.w/2, b.y + b.h - 20);
+    if(sub){
+      ctx.font='10px sans-serif';
+      ctx.fillText(sub, b.x + b.w/2, b.y + b.h - 8);
+    }
+    ctx.restore();
   }
 
   // ==== 파티클 ====
@@ -1073,16 +1173,16 @@
         }
       }
 
-      // 사도 이동 (화살표 / WASD)
-      const mvSpd = 210;
-      if(G.keys['ArrowLeft']||G.keys['KeyA'])  G.px -= mvSpd*dt;
-      if(G.keys['ArrowRight']||G.keys['KeyD']) G.px += mvSpd*dt;
-      if(G.keys['ArrowUp']||G.keys['KeyW'])    G.py -= mvSpd*dt;
-      if(G.keys['ArrowDown']||G.keys['KeyS'])  G.py += mvSpd*dt;
+      // 사도 이동: 좌우만 (화살표/WASD + 온스크린 버튼)
+      const mvSpd = 230;
+      const goLeft  = G.keys['ArrowLeft']||G.keys['KeyA']||G.btnLeft;
+      const goRight = G.keys['ArrowRight']||G.keys['KeyD']||G.btnRight;
+      if(goLeft)  G.px -= mvSpd*dt;
+      if(goRight) G.px += mvSpd*dt;
       G.px = Math.max(25, Math.min(245, G.px));
-      G.py = Math.max(275, Math.min(440, G.py));
+      G.py = 342; // 고정
 
-      // 스페셜: 하나님의 빛 (Space)
+      // 스페셜: 하나님의 빛 (Space 키도 지원)
       if(G.keys['Space']) castGodsLight();
 
       // 적 스폰 (보스 라운드엔 미니언 스폰 간격 증가)
@@ -1549,7 +1649,10 @@
   function proceedAfterGameOver(){
     if(qualifiesForLeaderboard(G.score)){
       G.nameInput = '';
+      nameInputEl.value = '';
       G.state = 'NAME_ENTRY';
+      // 데스크톱에선 바로 포커스가 되지만, 모바일은 사용자가 입력창을 탭해야 키보드가 뜸
+      try { nameInputEl.focus({ preventScroll:true }); } catch(e){ try{ nameInputEl.focus(); }catch(e2){} }
     } else {
       G.leaderboard = loadLeaderboard();
       G.state = 'LEADERBOARD';
@@ -1652,29 +1755,17 @@
     ctx.fillText('🏆 NEW BEST SCORE! 🏆', W/2, 90);
 
     ctx.fillStyle='#fde047';
-    ctx.font='bold 72px sans-serif';
+    ctx.font='bold 64px sans-serif';
     ctx.fillText(String(G.score), W/2, 180);
 
     ctx.fillStyle='#cbd5e1';
     ctx.font='18px sans-serif';
     ctx.fillText('이니셜을 입력하세요 (최대 10자)', W/2, 260);
-
-    // 입력 박스
-    const bx=W/2-220, by=290, bw=440, bh=80;
-    ctx.fillStyle='rgba(0,0,0,0.4)';
-    roundRect(bx, by, bw, bh, 14, true);
-    ctx.strokeStyle='#fde047'; ctx.lineWidth=3;
-    roundRect(bx, by, bw, bh, 14, false, true);
-
-    const blink = Math.floor(performance.now()/450)%2===0;
-    ctx.fillStyle='#fde047';
-    ctx.font='bold 38px monospace';
-    const display = G.nameInput + (blink?'_':' ');
-    ctx.fillText(display.length ? display : '???', W/2, by+bh/2);
+    // HTML input 이 이 자리(y≈300)에 오버레이됩니다
 
     ctx.fillStyle='#94a3b8';
     ctx.font='13px sans-serif';
-    ctx.fillText(`${G.nameInput.length} / 10`, W/2, by+bh+20);
+    ctx.fillText(`${G.nameInput.length} / 10`, W/2, 390);
 
     const canSubmit = G.nameInput.trim().length > 0;
     ctx.fillStyle = canSubmit ? '#f59e0b' : '#4b5563';
@@ -1683,15 +1774,15 @@
     roundRect(W/2-140, 430, 280, 60, 12, false, true);
     ctx.fillStyle=canSubmit?'#78350f':'#1f2937';
     ctx.font='bold 20px sans-serif';
-    ctx.fillText('ENTER ▶ 등록', W/2, 450);
+    ctx.fillText('▶ 등록', W/2, 452);
     ctx.font='12px sans-serif';
-    ctx.fillText('또는 클릭', W/2, 472);
+    ctx.fillText('탭 또는 Enter', W/2, 474);
     const overBtn = G.mx>=W/2-140 && G.mx<=W/2+140 && G.my>=430 && G.my<=490;
     if(overBtn && G.click && canSubmit) submitName();
 
-    ctx.fillStyle='rgba(255,255,255,0.5)';
+    ctx.fillStyle='rgba(255,255,255,0.55)';
     ctx.font='13px sans-serif';
-    ctx.fillText('키보드 · Enter 확정 · Backspace 삭제', W/2, 520);
+    ctx.fillText('모바일은 입력창을 탭하면 키보드가 나옵니다', W/2, 520);
   }
 
   // ==== 렌더: 리더보드 ====
@@ -1818,9 +1909,11 @@
       case 'NAME_ENTRY': renderNameEntry(); break;
       case 'LEADERBOARD': renderLeaderboard(); break;
     }
+    layoutNameInput();
     G.click = false;
     requestAnimationFrame(loop);
   }
+  window.addEventListener('resize', layoutNameInput);
   requestAnimationFrame(loop);
 })();
 </script>
