@@ -19,14 +19,29 @@
 </style>
 </head>
 <body>
-  <canvas id="game" width="960" height="600"></canvas>
+  <canvas id="game" width="540" height="960"></canvas>
   <input id="name-input" type="text" maxlength="10" autocomplete="off" placeholder="이니셜 (최대 10자)">
-  <div id="hint">터치/마우스 조작 가능 · 좌우 이동 · ✨ 하나님의 빛 · 무기 자동 발사</div>
+  <div id="hint">터치·마우스 조작 · 좌우 이동 · ✨ 하나님의 빛 · ✝ 부활 · 무기 자동 발사</div>
 <script>
 (() => {
   const cvs = document.getElementById('game');
   const ctx = cvs.getContext('2d');
-  const W = 960, H = 600;
+  const W = 540, H = 960;
+
+  // ===== 레이아웃 상수 =====
+  const GAME_H = 560;           // 상단 게임 영역 높이
+  const PANEL_Y = 560;          // 하단 컨트롤 패널 시작 y
+  const PANEL_H = H - PANEL_Y;  // 400
+
+  // 게임 좌표계
+  const GROUND_Y = 470;         // 지상 적 이동 y
+  const FLY_Y_MIN = 80;
+  const FLY_Y_MAX = 260;
+  const WALL_X = 160;           // 성벽 경계 (지상)
+  const WALL_X_FLY = 200;       // 성탑 경계 (공중)
+  const APO_XMIN = 20;
+  const APO_XMAX = 180;
+  const APO_Y = 320;            // 사도 고정 y (성벽 위)
 
   // ==== 12 사도 데이터 ====
   const APOSTLES = [
@@ -44,7 +59,163 @@
     { name:'맛디아',   wn:'손도끼',     w:'axe2',   color:'#14b8a6', dmg:10, rate:0.65, desc:'균형의 손도끼' },
   ];
 
-  // 적 속도 30% 감소, 은총 보상 절반으로 감소, 공중 적 'demon' 추가
+  // 12사도 성경 자료 (출생·이명·업적·활동·순교·저서)
+  const APOSTLE_INFO = [
+    { // 0 베드로
+      names:'본명: 시몬 · 게바(Cephas) · 베드로(Petros) = "바위"',
+      origin:'갈릴리 벳새다 출신, 가버나움에서 활동한 어부',
+      title:'열두 사도의 수장',
+      deeds:[
+        '최초로 예수를 "그리스도, 살아계신 하나님의 아들"로 고백 (마16:16)',
+        '예수께 천국 열쇠를 받음, 물 위를 걸음 (마14:29)',
+        '오순절 첫 설교로 3,000명 회심 (행2)',
+      ],
+      ministry:'예루살렘·안디옥·소아시아·로마 전도',
+      death:'전승: 로마 네로 황제 박해시 거꾸로 십자가에 못박혀 순교',
+      books:'베드로전서, 베드로후서',
+    },
+    { // 1 안드레
+      names:'안드레아(Andrew) = "남자다운"',
+      origin:'갈릴리 벳새다, 베드로의 형제, 원래 세례요한의 제자',
+      title:'최초의 전도자',
+      deeds:[
+        '형 베드로를 예수께 인도 (요1:40-42)',
+        '오병이어 때 소년을 예수께 데려옴 (요6:8-9)',
+        '헬라인들을 예수께로 이끎 (요12:20-22)',
+      ],
+      ministry:'스키타이·소아시아·그리스 전도',
+      death:'전승: 그리스 파트라스에서 X자 십자가(성 안드레 십자가)에 못박혀 순교',
+      books:'—',
+    },
+    { // 2 큰 야고보
+      names:'세베대의 아들 야고보 · 보아너게(우뢰의 아들, 막3:17)',
+      origin:'갈릴리 어부, 요한의 형',
+      title:'변화산·겟세마네 측근 3인',
+      deeds:[
+        '예수의 변화산 체험에 함께함 (마17:1)',
+        '겟세마네에서 예수와 함께 기도',
+        '형제 요한과 함께 하나님 나라의 높은 자리를 구함 (막10:35)',
+      ],
+      ministry:'예루살렘 교회 지도자',
+      death:'열두 사도 중 첫 순교자 · 헤롯 아그립바 1세에 의해 참수 (행12:2, AD44경)',
+      books:'—',
+    },
+    { // 3 요한
+      names:'세베대의 아들 요한 · "사랑하는 제자" · 보아너게',
+      origin:'갈릴리 어부, 큰 야고보의 동생',
+      title:'사랑의 사도',
+      deeds:[
+        '최후의 만찬에서 예수의 품에 기댐 (요13:23)',
+        '십자가 아래서 예수의 어머니 마리아를 모심 (요19:27)',
+        '밧모섬 유배 중 요한계시록을 받음',
+      ],
+      ministry:'에베소에서 장기 사역, 소아시아 교회들의 아버지',
+      death:'전승: 12사도 중 유일하게 자연사 (고령)',
+      books:'요한복음, 요한1·2·3서, 요한계시록',
+    },
+    { // 4 빌립
+      names:'빌립(Philippos) · 집사 빌립과 다른 인물',
+      origin:'갈릴리 벳새다 — 베드로·안드레와 같은 동네',
+      title:'나다나엘을 예수께 인도',
+      deeds:[
+        '예수가 직접 "나를 따르라" 하시며 부르심 (요1:43)',
+        '나다나엘(바돌로매)을 예수께 인도 (요1:45)',
+        '오병이어 때 5천명 먹일 방법을 예수와 논의 (요6:5-7)',
+      ],
+      ministry:'프리기아·소아시아 전도',
+      death:'전승: 히에라폴리스에서 십자가에 매달려 순교',
+      books:'—',
+    },
+    { // 5 바돌로매
+      names:'바돌로매 = "돌메오의 아들" · 나다나엘(요한복음)과 동일 인물',
+      origin:'갈릴리 가나',
+      title:'"참 이스라엘 사람"',
+      deeds:[
+        '빌립의 소개로 예수께 옴',
+        '예수로부터 "참 이스라엘 사람이라" 칭찬 받음 (요1:47)',
+        '무화과나무 아래서 예수를 하나님의 아들로 고백',
+      ],
+      ministry:'인도·아르메니아·메소포타미아 전도',
+      death:'전승: 아르메니아에서 산 채로 가죽이 벗겨지고 참수당해 순교',
+      books:'—',
+    },
+    { // 6 마태
+      names:'본명: 레위(Levi) · 알패오의 아들 · 마태(Matthaios) = "하나님의 선물"',
+      origin:'가버나움의 세리 — 로마를 위해 세금 걷던 멸시받던 직업',
+      title:'복음서 저자',
+      deeds:[
+        '세관에 앉아있다 예수의 부르심에 즉시 따름 (마9:9)',
+        '자기 집에서 세리와 죄인들을 위한 잔치를 베풂',
+        '마태복음을 기록해 예수를 구약의 성취자로 증언',
+      ],
+      ministry:'유대·에디오피아·페르시아 전도',
+      death:'전승: 에디오피아에서 칼에 찔려 순교',
+      books:'마태복음',
+    },
+    { // 7 도마
+      names:'도마(Thomas) = "쌍둥이" · 디두모(Didymus)',
+      origin:'갈릴리',
+      title:'의심에서 고백으로',
+      deeds:[
+        '나사로 사건 때 "우리도 주와 함께 죽으러 가자" 결의 (요11:16)',
+        '부활 예수를 직접 보기 전엔 믿지 않겠다 선언',
+        '부활하신 예수께 "나의 주, 나의 하나님"이라 고백 (요20:28)',
+      ],
+      ministry:'파르티아·인도 말라바르 해안 전도',
+      death:'전승: 인도 마일라포르에서 창에 찔려 순교',
+      books:'—',
+    },
+    { // 8 작은 야고보
+      names:'알패오의 아들 야고보 · 큰 야고보와 구별해 "작은" 야고보',
+      origin:'갈릴리',
+      title:'조용한 일꾼',
+      deeds:[
+        '복음서엔 이름 외 기록이 적으나 부활 증인',
+        '초대교회 초기 지도자 중 한 명',
+      ],
+      ministry:'시리아·이집트 전도 (전승)',
+      death:'전승: 성전 첨탑에서 내던져지고 몽둥이로 맞아 순교',
+      books:'—',
+    },
+    { // 9 다대오
+      names:'다대오(Thaddaios) · 유다(가룟 유다 아님) · 렙배오',
+      origin:'갈릴리, 야고보의 형제',
+      title:'최후의 만찬에서 질문한 사도',
+      deeds:[
+        '"주여, 어찌하여 자기를 우리에게는 나타내시고 세상에는 아니 하려 하시나이까" (요14:22)',
+        '유다서의 저자로 여겨짐',
+      ],
+      ministry:'시리아·메소포타미아·아르메니아 전도',
+      death:'전승: 페르시아에서 몽둥이/도끼로 처형',
+      books:'유다서 (전통적 저자)',
+    },
+    { // 10 시몬
+      names:'열심당 시몬(Simon Zelotes) · 가나안인 시몬',
+      origin:'갈릴리, 반로마 민족주의 "열심당" 출신',
+      title:'열심당에서 복음 전파자로',
+      deeds:[
+        '로마에 저항하던 열심당원이었으나 예수를 따르며 변화',
+        '열두 사도의 한 사람으로 부름받음 (눅6:15)',
+      ],
+      ministry:'이집트·북아프리카·페르시아 전도',
+      death:'전승: 페르시아에서 톱으로 잘려 순교',
+      books:'—',
+    },
+    { // 11 맛디아
+      names:'맛디아(Matthias) = "여호와의 선물"',
+      origin:'예수의 세례부터 부활 때까지 함께한 70인의 제자 중 한 명',
+      title:'가룟 유다의 자리를 대신한 사도',
+      deeds:[
+        '가룟 유다 자살 후 제비뽑기로 열두 사도에 포함 (행1:15-26)',
+        '요셉(바사바 유스도)과 경쟁에서 선출',
+      ],
+      ministry:'유대·카파도키아·에디오피아 전도',
+      death:'전승: 예루살렘에서 돌에 맞고 도끼로 참수',
+      books:'—',
+    },
+  ];
+
+  // 적 HP (요청으로 반으로 감소)
   const ENEMIES = {
     skel:  { hp:16, spd:50, size:13, color:'#e5e7eb', reward:2,  dmg:4,  fly:false },
     imp:   { hp:24, spd:29, size:14, color:'#dc2626', reward:3,  dmg:7,  fly:false },
@@ -52,17 +223,31 @@
     satan: { hp:75, spd:20, size:22, color:'#6b21a8', reward:10, dmg:18, fly:false },
   };
 
-  // 중간보스 / 최종보스
+  // 중간보스 / 최종보스 (HP 반으로)
   const BOSSES = {
     snake: { label:'사악한 뱀',   hp:750, spd:8, size:36, color:'#166534', reward:40, dmg:32, fly:false },
     devil: { label:'사악한 악마', hp:900, spd:8, size:46, color:'#7f1d1d', reward:80, dmg:45, fly:false },
   };
 
-  // 온스크린 버튼 좌표 (터치/마우스 공용)
+  // 하단 패널 내 버튼 좌표 (세로 레이아웃)
+  // PANEL_Y = 560, PANEL_H = 400
+  // Row 1 (정보):    y 568-595 (h 27)
+  // Row 2 (업그레이드): y 600-685 (h 85)  4 buttons
+  // Row 3 (스페셜/일시정지): y 695-780 (h 85)  light, revive, pause
+  // Row 4 (이동):    y 790-940 (h 150)  left, right
   const BTNS = {
-    left:    { x: 20,  y: 505, w: 108, h: 85 },
-    right:   { x: 138, y: 505, w: 108, h: 85 },
-    special: { x: W-128, y: 505, w: 108, h: 85 },
+    // 업그레이드 4개 (항상 표시, 조건 충족시 누를 수 있음)
+    upDmg:  { x: 10,  y: 600, w: 128, h: 85, key:'dmg' },
+    upCnt:  { x: 142, y: 600, w: 128, h: 85, key:'cnt' },
+    upSpd:  { x: 274, y: 600, w: 128, h: 85, key:'spd' },
+    upHeal: { x: 406, y: 600, w: 124, h: 85, key:'heal' },
+    // 스페셜 2개 + 일시정지
+    special: { x: 10,  y: 695, w: 220, h: 85 },
+    revive:  { x: 234, y: 695, w: 198, h: 85 },
+    pause:   { x: 436, y: 695, w: 94,  h: 85 },
+    // 이동
+    left:    { x: 10,  y: 790, w: 250, h: 150 },
+    right:   { x: 280, y: 790, w: 250, h: 150 },
   };
 
   // ==== 게임 상태 ====
@@ -77,13 +262,20 @@
     mx:0, my:0, click:false,
     shake:0, hoverIdx:-1,
     flash:0,
-    px:115, py:342,
+    px:80, py:APO_Y,
     keys:{},
     btnLeft:false, btnRight:false,
     light:0, lightCd:0,
     bossSpawned:false,
     nameInput:'',
     leaderboard:[],
+    // 캐릭터 선택 미리보기 (첫 탭)
+    previewIdx:-1,
+    // 부활 특수기술
+    reviveActive:0,   // 부활 강화 효과 남은 시간 (10s)
+    reviveAnim:0,     // 부활 연출 진행 시간
+    // 일시정지 / 라운드 연출
+    roundBanner:0,    // 라운드 배너 남은 시간
   };
 
   // ==== 리더보드 저장 (localStorage) ====
@@ -142,9 +334,6 @@
     pointers.set(e.pointerId, c);
     G.mx = c.x; G.my = c.y;
     G.click = true;
-    if(G.state === 'PLAYING' && ptInBtn(c, BTNS.special)){
-      castGodsLight();
-    }
     if(G.state === 'NAME_ENTRY'){
       try { nameInputEl.focus(); } catch(err){}
     }
@@ -199,8 +388,8 @@
     }
     const r = cvs.getBoundingClientRect();
     const scale = r.width / W;
-    const w = Math.max(220, Math.min(380, 420*scale));
-    const cy = r.top + 300*scale; // 캔버스 y=300 위치
+    const w = Math.max(220, Math.min(360, 420*scale));
+    const cy = r.top + 360*scale; // 캔버스 y=360 위치
     nameInputEl.style.display = 'block';
     nameInputEl.style.left = (r.left + r.width/2 - w/2) + 'px';
     nameInputEl.style.top  = cy + 'px';
@@ -235,7 +424,9 @@
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText(label, x+w/2, y+h/2 - (sub?8:0));
     if(sub){ ctx.font='12px sans-serif'; ctx.fillText(sub, x+w/2, y+h/2+12); }
-    return hover && G.click;
+    const hit = hover && G.click;
+    if(hit) G.click = false; // 같은 프레임 중복 처리 방지
+    return hit;
   }
 
   // ==== 사도 그리기 (아기자기하게) ====
@@ -742,227 +933,290 @@
     ctx.restore();
   }
 
-  // ==== 성 ====
+  // ==== 성 (세로 레이아웃) ====
   function drawCastle(){
     const shake = G.shake>0 ? (Math.random()*6-3) : 0;
     ctx.save();
     ctx.translate(shake,0);
 
-    // 본체 벽돌
-    const grad = ctx.createLinearGradient(0,380,0,600);
+    // 본체 벽돌 (x 0-170, y 340-560)
+    const grad = ctx.createLinearGradient(0,340,0,560);
     grad.addColorStop(0,'#a8a29e');
     grad.addColorStop(1,'#57534e');
     ctx.fillStyle = grad;
-    ctx.fillRect(0,380,230,220);
+    ctx.fillRect(0,340,170,220);
 
     // 벽돌 라인
     ctx.strokeStyle='rgba(0,0,0,0.3)'; ctx.lineWidth=1;
-    for(let y=400;y<600;y+=22){
-      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(230,y); ctx.stroke();
-      const off = ((y-400)/22)%2===0 ? 0 : 24;
-      for(let x=off;x<230;x+=48){
+    for(let y=360;y<560;y+=22){
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(170,y); ctx.stroke();
+      const off = ((y-360)/22)%2===0 ? 0 : 24;
+      for(let x=off;x<170;x+=48){
         ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+22); ctx.stroke();
       }
     }
 
     // 성문
     ctx.fillStyle='#3f2817';
-    roundRect(85,500,60,100,30,true);
+    roundRect(55,470,60,90,28,true);
     ctx.fillStyle='#78350f';
-    roundRect(92,507,46,93,24,true);
+    roundRect(62,477,46,83,22,true);
     ctx.strokeStyle='#1c1917'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(115,507); ctx.lineTo(115,595); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(85,477); ctx.lineTo(85,555); ctx.stroke();
     ctx.fillStyle='#fde047';
-    ctx.beginPath(); ctx.arc(128,555,2,0,Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(102,555,2,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(98,520,2,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(72,520,2,0,Math.PI*2); ctx.fill();
 
     // 흉벽
     ctx.fillStyle='#a8a29e';
-    for(let i=0;i<5;i++){
-      ctx.fillRect(4 + i*45, 360, 26, 22);
+    for(let i=0;i<4;i++){
+      ctx.fillRect(4 + i*42, 320, 26, 22);
       ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=1;
-      ctx.strokeRect(4 + i*45, 360, 26, 22);
+      ctx.strokeRect(4 + i*42, 320, 26, 22);
     }
 
     // 탑
     ctx.fillStyle='#a8a29e';
-    ctx.fillRect(175,300,55,80);
+    ctx.fillRect(120,260,50,80);
     ctx.strokeStyle='rgba(0,0,0,0.3)';
-    ctx.strokeRect(175,300,55,80);
-    // 탑 흉벽
-    ctx.fillRect(175,290,15,12);
-    ctx.fillRect(198,290,15,12);
-    ctx.fillRect(220,290,10,12);
+    ctx.strokeRect(120,260,50,80);
+    ctx.fillRect(120,250,13,12);
+    ctx.fillRect(140,250,13,12);
+    ctx.fillRect(158,250,10,12);
     // 탑 창문
     ctx.fillStyle='#1a0f30';
-    roundRect(193,320,18,22,8,true);
+    roundRect(135,280,16,22,7,true);
     ctx.fillStyle='#fde047';
     ctx.globalAlpha = 0.6;
-    roundRect(196,324,12,14,5,true);
+    roundRect(138,284,10,14,4,true);
     ctx.globalAlpha = 1;
 
     // 깃발
     ctx.strokeStyle='#8b5a2b'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(205,250); ctx.lineTo(205,300); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(148,215); ctx.lineTo(148,260); ctx.stroke();
     ctx.fillStyle='#dc2626';
     ctx.beginPath();
-    ctx.moveTo(205,250); ctx.lineTo(235,258); ctx.lineTo(205,268); ctx.closePath();
+    ctx.moveTo(148,215); ctx.lineTo(176,223); ctx.lineTo(148,231); ctx.closePath();
     ctx.fill();
     ctx.strokeStyle='#fff'; ctx.lineWidth=2;
     ctx.beginPath();
-    ctx.moveTo(215,255); ctx.lineTo(215,262);
-    ctx.moveTo(212,258); ctx.lineTo(218,258);
+    ctx.moveTo(158,219); ctx.lineTo(158,226);
+    ctx.moveTo(155,222); ctx.lineTo(161,222);
     ctx.stroke();
 
-    // HP바
+    // HP바 (게임 영역 상단쪽)
     const pct = Math.max(0, G.hp/G.hpMax);
-    ctx.fillStyle='rgba(0,0,0,0.75)';
-    ctx.fillRect(8,338,214,16);
+    const bx = 180, by = 298, bw = 350, bh = 16;
+    ctx.fillStyle='rgba(0,0,0,0.78)';
+    ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle='#fde047'; ctx.lineWidth=2;
-    ctx.strokeRect(8,338,214,16);
+    ctx.strokeRect(bx, by, bw, bh);
     ctx.fillStyle = pct>0.5?'#22c55e':pct>0.25?'#eab308':'#ef4444';
-    ctx.fillRect(11,341,208*pct,10);
+    ctx.fillRect(bx+2, by+2, (bw-4)*pct, bh-4);
     ctx.fillStyle='#fff';
     ctx.font='bold 11px sans-serif';
     ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillText(`성벽 ${Math.ceil(G.hp)} / ${G.hpMax}`, 115, 346);
+    ctx.fillText(`성벽 ${Math.ceil(G.hp)} / ${G.hpMax}`, bx+bw/2, by+bh/2);
 
     ctx.restore();
   }
 
-  // ==== 배경 ====
+  // ==== 배경 (세로 · 게임 영역만 0-560) ====
   function drawBG(){
-    const g = ctx.createLinearGradient(0,0,0,H);
+    // 하늘
+    const g = ctx.createLinearGradient(0,0,0,GAME_H);
     g.addColorStop(0,'#1e1b4b');
-    g.addColorStop(0.6,'#4c1d95');
+    g.addColorStop(0.55,'#4c1d95');
     g.addColorStop(1,'#831843');
-    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,GAME_H);
 
     // 별
-    for(let i=0;i<60;i++){
-      const x=(i*127+23)%W, y=(i*73+11)%350;
+    for(let i=0;i<50;i++){
+      const x=(i*127+23)%W, y=(i*73+11)%300;
       const tw = (Math.sin(performance.now()/500+i)+1)/2;
       ctx.fillStyle=`rgba(255,255,255,${0.3+tw*0.5})`;
       ctx.fillRect(x,y,2,2);
     }
     // 달
     ctx.fillStyle='#fef3c7';
-    ctx.beginPath(); ctx.arc(810,80,38,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(420,70,32,0,Math.PI*2); ctx.fill();
     ctx.fillStyle='rgba(0,0,0,0.15)';
-    ctx.beginPath(); ctx.arc(822,72,10,0,Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(800,95,6,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(430,62,9,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(412,82,5,0,Math.PI*2); ctx.fill();
     ctx.fillStyle='rgba(254,243,199,0.25)';
-    ctx.beginPath(); ctx.arc(810,80,52,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(420,70,44,0,Math.PI*2); ctx.fill();
 
     // 먼 산
     ctx.fillStyle='rgba(30,20,60,0.8)';
     ctx.beginPath();
-    ctx.moveTo(0,460);
-    for(let x=0;x<=W;x+=80){
-      ctx.lineTo(x, 420 + Math.sin(x*0.02)*30);
+    ctx.moveTo(0,420);
+    for(let x=0;x<=W;x+=60){
+      ctx.lineTo(x, 380 + Math.sin(x*0.025)*25);
     }
-    ctx.lineTo(W,600); ctx.lineTo(0,600); ctx.closePath();
+    ctx.lineTo(W,GAME_H); ctx.lineTo(0,GAME_H); ctx.closePath();
     ctx.fill();
 
     // 땅
     ctx.fillStyle='#3b0764';
-    ctx.fillRect(0,515,W,H-515);
+    ctx.fillRect(0,470,W,GAME_H-470);
     ctx.fillStyle='#581c87';
-    for(let x=0;x<W;x+=50){
+    for(let x=0;x<W;x+=45){
       ctx.beginPath();
-      ctx.moveTo(x,515); ctx.lineTo(x+25,508); ctx.lineTo(x+50,515);
+      ctx.moveTo(x,470); ctx.lineTo(x+22,463); ctx.lineTo(x+45,470);
       ctx.closePath(); ctx.fill();
     }
     // 땅 무늬
     ctx.strokeStyle='rgba(0,0,0,0.3)'; ctx.lineWidth=1;
-    for(let i=0;i<20;i++){
-      const x=(i*53+17)%W, y=530+(i*7)%60;
+    for(let i=0;i<15;i++){
+      const x=(i*53+17)%W, y=485+(i*7)%60;
       ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+6,y); ctx.stroke();
     }
   }
 
-  // ==== HUD ====
+  // ==== HUD (하단 컨트롤 패널) ====
   function drawHUD(){
-    ctx.fillStyle='rgba(0,0,0,0.65)';
-    ctx.fillRect(0,0,W,50);
-    ctx.strokeStyle='#fde047'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(0,50); ctx.lineTo(W,50); ctx.stroke();
-
-    ctx.textBaseline='middle';
+    const a = APOSTLES[G.sel];
     const boss = G.enemies.find(e=>e.isBoss);
 
+    // 패널 배경
+    const pg = ctx.createLinearGradient(0, PANEL_Y, 0, H);
+    pg.addColorStop(0,'#0a0518');
+    pg.addColorStop(1,'#1a0f30');
+    ctx.fillStyle = pg;
+    ctx.fillRect(0, PANEL_Y, W, PANEL_H);
     ctx.fillStyle='#fde047';
-    ctx.font='bold 22px sans-serif';
-    ctx.textAlign='left';
-    ctx.fillText(`라운드 ${G.round} / 5`, 20, 25);
+    ctx.fillRect(0, PANEL_Y, W, 3);
 
-    // 타이머 / 보스 표시
+    // --- Row 1: 상단 정보 바 (y 565-595) ---
+    ctx.textBaseline='middle';
+    ctx.fillStyle='#fde047';
+    ctx.font='bold 14px sans-serif';
+    ctx.textAlign='left';
+    ctx.fillText(`R ${G.round}/5`, 10, PANEL_Y+14);
+
     ctx.textAlign='center';
     if(boss){
       ctx.fillStyle='#ef4444';
-      ctx.font='bold 24px sans-serif';
-      ctx.fillText(`⚠ BOSS · ${boss.label}`, W/2, 25);
+      ctx.font='bold 14px sans-serif';
+      ctx.fillText(`⚠ ${boss.label}`, W/2, PANEL_Y+14);
     } else {
       const tCol = G.timer<5 ? '#ef4444' : '#fde047';
-      ctx.fillStyle=tCol;
-      ctx.font='bold 30px sans-serif';
-      ctx.fillText(`⏱ ${Math.ceil(Math.max(0,G.timer))}`, W/2, 25);
+      ctx.fillStyle = tCol;
+      ctx.font='bold 17px sans-serif';
+      ctx.fillText(`⏱ ${Math.ceil(Math.max(0,G.timer))}`, W/2, PANEL_Y+14);
     }
 
-    // 은총 & 점수
     ctx.textAlign='right';
     ctx.fillStyle='#fde047';
-    ctx.font='bold 20px sans-serif';
-    ctx.fillText(`✨ ${G.grace}`, W-20, 17);
+    ctx.font='bold 14px sans-serif';
+    ctx.fillText(`✨${G.grace}`, W-10, PANEL_Y+8);
     ctx.fillStyle='#cbd5e1';
-    ctx.font='bold 13px sans-serif';
-    ctx.fillText(`SCORE ${G.score}`, W-20, 37);
+    ctx.font='bold 10px sans-serif';
+    ctx.fillText(`SCORE ${G.score}`, W-10, PANEL_Y+22);
 
-    // 보스 HP 바
-    if(boss){
-      const bx = W/2 - 220, by = 58, bw = 440, bh = 18;
-      ctx.fillStyle='rgba(0,0,0,0.8)';
-      ctx.fillRect(bx-2, by-2, bw+4, bh+4);
-      ctx.strokeStyle='#dc2626'; ctx.lineWidth=2;
-      ctx.strokeRect(bx-2, by-2, bw+4, bh+4);
-      const pct = Math.max(0, boss.hp/boss.maxHp);
-      const grad = ctx.createLinearGradient(bx,0,bx+bw,0);
-      grad.addColorStop(0,'#7f1d1d');
-      grad.addColorStop(1,'#ef4444');
-      ctx.fillStyle=grad;
-      ctx.fillRect(bx, by, bw*pct, bh);
-      ctx.fillStyle='#fff';
-      ctx.font='bold 12px sans-serif';
-      ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText(`${Math.ceil(boss.hp)} / ${Math.ceil(boss.maxHp)}`, W/2, by+bh/2);
-      ctx.textBaseline='middle';
+    // Row 1 중앙: 사도 이름
+    ctx.textAlign='center';
+    ctx.fillStyle=a.color;
+    ctx.font='bold 12px sans-serif';
+    ctx.fillText(`${a.name} · ${a.wn}`, W/2, PANEL_Y+32);
+
+    // --- 업그레이드 비용 계산 ---
+    const dmgLvl = Math.round((G.upg.dmg-1)/0.25);
+    const spdLvl = Math.round((G.upg.spd-1)/0.2);
+    const cost_dmg = 20 + dmgLvl*18;
+    const cost_cnt = 40 + (G.upg.cnt-1)*40;
+    const cost_spd = 25 + spdLvl*18;
+    const cost_heal = 30;
+
+    // --- Row 2: 업그레이드 4 버튼 ---
+    drawUpgradeButton(BTNS.upDmg,  '⚔', '공격력', `x${G.upg.dmg.toFixed(2)}`, cost_dmg, G.upg.dmg>=4);
+    drawUpgradeButton(BTNS.upCnt,  '➕', '무기',   `${G.upg.cnt}개`,            cost_cnt, G.upg.cnt>=4);
+    drawUpgradeButton(BTNS.upSpd,  '⚡', '공속',   `x${G.upg.spd.toFixed(2)}`, cost_spd, G.upg.spd>=3);
+    drawUpgradeButton(BTNS.upHeal, '❤', '회복',   `+30 HP`,                    cost_heal, G.hp>=G.hpMax);
+
+    // --- Row 3: 스페셜 / 부활 / 일시정지 ---
+    const canCast = G.grace>=10 && G.lightCd<=0;
+    const canRevive = G.grace>=100 && G.reviveActive<=0;
+    drawControlButton(BTNS.special, '✨', '하나님의 빛',
+      pointersInSpecial(), !canCast,
+      G.lightCd>0 ? `쿨 ${G.lightCd.toFixed(1)}s` : '은총 10');
+    drawControlButton(BTNS.revive, '✝', '부활',
+      G.reviveActive>0, !canRevive && G.reviveActive<=0,
+      G.reviveActive>0 ? `${G.reviveActive.toFixed(1)}s` : '은총 100');
+    drawControlButton(BTNS.pause, '⏸', G.state==='PAUSED'?'재개':'멈춤', false, false);
+
+    // --- Row 4: 이동 버튼 ---
+    drawControlButton(BTNS.left,  '◀', '이동', G.btnLeft,  false);
+    drawControlButton(BTNS.right, '▶', '이동', G.btnRight, false);
+
+    // --- 클릭 처리 ---
+    if(G.click){
+      const p = {x:G.mx, y:G.my};
+      // 일시정지 토글은 PAUSED 에서도 동작해야 함
+      if(ptInBtn(p, BTNS.pause)){
+        G.state = (G.state==='PAUSED') ? 'PLAYING' : 'PAUSED';
+        G.click = false;
+      }
+      else if(G.state === 'PLAYING'){
+        if(ptInBtn(p, BTNS.upDmg) && G.grace>=cost_dmg && G.upg.dmg<4){
+          G.grace -= cost_dmg; G.upg.dmg += 0.25; G.click=false;
+        }
+        else if(ptInBtn(p, BTNS.upCnt) && G.grace>=cost_cnt && G.upg.cnt<4){
+          G.grace -= cost_cnt; G.upg.cnt += 1; G.click=false;
+        }
+        else if(ptInBtn(p, BTNS.upSpd) && G.grace>=cost_spd && G.upg.spd<3){
+          G.grace -= cost_spd; G.upg.spd += 0.2; G.click=false;
+        }
+        else if(ptInBtn(p, BTNS.upHeal) && G.grace>=cost_heal && G.hp<G.hpMax){
+          G.grace -= cost_heal; G.hp = Math.min(G.hpMax, G.hp+30); G.click=false;
+        }
+        else if(ptInBtn(p, BTNS.special) && canCast){
+          castGodsLight(); G.click=false;
+        }
+        else if(ptInBtn(p, BTNS.revive) && canRevive){
+          G.grace -= 100;
+          G.hp = G.hpMax;
+          G.reviveActive = 10;
+          G.reviveAnim = 2.0;
+          for(let i=0;i<20;i++){
+            G.parts.push({
+              x: W/2+(Math.random()-0.5)*W, y: -10,
+              vx: (Math.random()-0.5)*30,
+              vy: 100+Math.random()*80,
+              life:2, maxLife:2,
+              color:'#fde047', size:5,
+            });
+          }
+          G.click=false;
+        }
+      }
     }
+  }
 
-    // 중앙 정보 패널
-    const a = APOSTLES[G.sel];
-    const ix = 262, iy = 508, iw = W-262-138, ih = 78;
-    ctx.fillStyle='rgba(0,0,0,0.55)';
-    roundRect(ix, iy, iw, ih, 10, true);
-    ctx.strokeStyle='rgba(253,224,71,0.35)';
-    ctx.lineWidth=1;
-    roundRect(ix, iy, iw, ih, 10, false, true);
+  // 업그레이드 버튼 공통 드로잉
+  function drawUpgradeButton(b, icon, label, current, cost, maxed){
+    const afford = G.grace >= cost && !maxed;
+    ctx.save();
+    const fill = maxed ? 'rgba(50,50,50,0.5)'
+                       : (afford ? 'rgba(253,224,71,0.2)' : 'rgba(15,10,30,0.72)');
+    ctx.fillStyle = fill;
+    roundRect(b.x, b.y, b.w, b.h, 10, true);
+    ctx.strokeStyle = maxed ? '#4b5563' : (afford ? '#fde047' : '#3f3f5c');
+    ctx.lineWidth = 2;
+    roundRect(b.x, b.y, b.w, b.h, 10, false, true);
+    ctx.fillStyle = afford ? '#fde047' : '#6b7280';
     ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillStyle='#fde047';
-    ctx.font='bold 17px sans-serif';
-    ctx.fillText(`${a.name} · ${a.wn}`, ix+iw/2, iy+24);
-    ctx.fillStyle='#cbd5e1';
+    ctx.font='bold 22px sans-serif';
+    ctx.fillText(icon, b.x+b.w/2, b.y+16);
     ctx.font='bold 13px sans-serif';
-    ctx.fillText(`공격 x${G.upg.dmg.toFixed(2)}   무기 ${G.upg.cnt}   공속 x${G.upg.spd.toFixed(2)}`, ix+iw/2, iy+48);
-    ctx.fillStyle='rgba(255,255,255,0.55)';
-    ctx.font='11px sans-serif';
-    ctx.fillText('◀▶ 이동버튼 또는 화살표키', ix+iw/2, iy+66);
-
-    // 온스크린 컨트롤 버튼
-    drawControlButton(BTNS.left,  '◀', '이동',   G.btnLeft,  false);
-    drawControlButton(BTNS.right, '▶', '이동',   G.btnRight, false);
-    const canCast = G.grace >= 10 && G.lightCd <= 0;
-    const specialSub = G.lightCd>0 ? `쿨 ${G.lightCd.toFixed(1)}s` : `은총 10`;
-    drawControlButton(BTNS.special, '✨', '하나님의 빛', canCast && pointersInSpecial(), !canCast, specialSub);
+    ctx.fillText(label, b.x+b.w/2, b.y+36);
+    ctx.fillStyle = afford ? '#cbd5e1' : '#4b5563';
+    ctx.font='10px sans-serif';
+    ctx.fillText(current, b.x+b.w/2, b.y+52);
+    ctx.fillStyle = maxed ? '#6b7280' : (afford ? '#fde047' : '#6b7280');
+    ctx.font='bold 12px sans-serif';
+    ctx.fillText(maxed ? 'MAX' : `✨${cost}`, b.x+b.w/2, b.y+71);
+    ctx.restore();
   }
 
   function pointersInSpecial(){
@@ -1039,6 +1293,7 @@
     const base=Math.atan2(dy,dx);
     const speed=560;
     const spread=0.14;
+    const reviveMult = G.reviveActive>0 ? 5 : 1;
     for(let i=0;i<count;i++){
       const off = (i-(count-1)/2)*spread;
       const ang = base + off;
@@ -1047,8 +1302,9 @@
         vx:Math.cos(ang)*speed,
         vy:Math.sin(ang)*speed,
         angle:ang, spin:14,
-        damage: a.dmg * G.upg.dmg,
+        damage: a.dmg * G.upg.dmg * reviveMult,
         wtype: a.w, color: a.color,
+        holy: reviveMult>1,
       });
     }
   }
@@ -1064,8 +1320,8 @@
     const base = ENEMIES[type];
     const mult = Math.pow(1.10, G.round-1); // 10% 씩 강해짐
     const y = base.fly
-      ? 180 + Math.random()*120   // 공중 적
-      : 505 + (Math.random()*20-10); // 지상 적
+      ? FLY_Y_MIN + Math.random()*(FLY_Y_MAX-FLY_Y_MIN)
+      : GROUND_Y + (Math.random()*20-10);
     G.enemies.push({
       type,
       x: W+30,
@@ -1089,7 +1345,7 @@
       isBoss: true,
       label: b.label,
       x: W + 60,
-      y: kind==='devil' ? 480 : 495,
+      y: kind==='devil' ? GROUND_Y-15 : GROUND_Y,
       hp: b.hp * mult,
       maxHp: b.hp * mult,
       speed: b.spd,
@@ -1104,7 +1360,7 @@
 
   function spawnGraceDrop(){
     G.drops.push({
-      x: 25 + Math.random()*235,
+      x: APO_XMIN + 5 + Math.random()*(APO_XMAX-APO_XMIN-10),
       y: -20,
       vy: 55 + Math.random()*35,
       val: 3 + Math.floor(Math.random()*4), // 3~6
@@ -1118,7 +1374,7 @@
     G.grace -= 10;
     G.light = 0.7;
     G.lightCd = 0.9;
-    const bigDmg = 60 * G.upg.dmg;
+    const bigDmg = 60 * G.upg.dmg * (G.reviveActive>0?5:1);
     for(const e of G.enemies){
       e.hp -= bigDmg;
       spawnHit(e.x, e.y, '#fde047');
@@ -1132,66 +1388,96 @@
     G.shake = 0.3;
   }
 
+  // 부활: 성이 부서질 때 자동 발동 (성령 100 필요)
+  function tryResurrect(){
+    if(G.grace < 100) return false;
+    G.grace -= 100;
+    G.hp = G.hpMax;
+    G.reviveActive = 10;   // 10초간 5배 강화
+    G.reviveAnim = 2.0;    // 예수 강림 연출
+    G.shake = 0.8;
+    // 연출용 파티클 (천상광)
+    for(let i=0;i<30;i++){
+      G.parts.push({
+        x: W/2 + (Math.random()-0.5)*W,
+        y: -20,
+        vx: (Math.random()-0.5)*40,
+        vy: 120+Math.random()*80,
+        life: 2.0, maxLife: 2.0,
+        color: '#fde047', size: 5,
+      });
+    }
+    return true;
+  }
+
   function isBossRound(r){ return r===3 || r===5; }
   function bossKindFor(r){ return r===3 ? 'snake' : r===5 ? 'devil' : null; }
 
-  function endRoundWin(){
-    // 다음 단계로
+  function advanceRound(){
     if(G.round>=5){
       finishGame(true);
       return;
     }
     G.round++;
-    G.state='UPGRADE';
-    G.enemies=[]; G.projs=[]; G.drops=[];
+    const kind = bossKindFor(G.round);
+    G.timer = kind ? 0 : 30;
+    G.enemies = [];
+    G.projs = [];
+    G.drops = [];
     G.bossSpawned = false;
+    G.roundBanner = 1.8;
+    G.spawnCd = 0.5; // 라운드 시작시 짧은 유예
+    if(kind) spawnBoss(kind);
   }
   function finishGame(won){
     G.state = won ? 'WIN' : 'LOSE';
   }
 
   function update(dt){
+    if(G.state === 'PAUSED') return;
     if(G.flash>0) G.flash -= dt;
     if(G.light>0) G.light -= dt;
     if(G.lightCd>0) G.lightCd -= dt;
+    if(G.reviveActive>0) G.reviveActive -= dt;
+    if(G.reviveAnim>0) G.reviveAnim -= dt;
+    if(G.roundBanner>0) G.roundBanner -= dt;
 
     if(G.state==='PLAYING'){
       const bossRound = isBossRound(G.round);
       if(!bossRound){
         G.timer -= dt;
         if(G.timer<=0){
-          endRoundWin();
+          advanceRound();
           return;
         }
       } else {
-        // 보스 라운드: 타이머는 경과시간 (증가)
+        // 보스 라운드: 보스 사망시 라운드 클리어 (타이머 증가로 경과 표시)
         G.timer += dt;
-        // 보스 사망시 라운드 클리어
         if(G.bossSpawned && !G.enemies.some(x=>x.isBoss)){
-          endRoundWin();
+          advanceRound();
           return;
         }
       }
 
       // 사도 이동: 좌우만 (화살표/WASD + 온스크린 버튼)
-      const mvSpd = 230;
+      const mvSpd = 210;
       const goLeft  = G.keys['ArrowLeft']||G.keys['KeyA']||G.btnLeft;
       const goRight = G.keys['ArrowRight']||G.keys['KeyD']||G.btnRight;
       if(goLeft)  G.px -= mvSpd*dt;
       if(goRight) G.px += mvSpd*dt;
-      G.px = Math.max(25, Math.min(245, G.px));
-      G.py = 342; // 고정
+      G.px = Math.max(APO_XMIN, Math.min(APO_XMAX, G.px));
+      G.py = APO_Y;
 
       // 스페셜: 하나님의 빛 (Space 키도 지원)
       if(G.keys['Space']) castGodsLight();
 
-      // 적 스폰 (보스 라운드엔 미니언 스폰 간격 증가)
+      // 적 스폰 (2배 밀도 · 보스 라운드엔 미니언 감소)
       G.spawnCd -= dt;
       if(G.spawnCd<=0){
         spawnEnemy();
-        const minCd = bossRound ? 1.4 : 0.55;
-        const maxCd = bossRound ? 2.6 : 1.55;
-        G.spawnCd = Math.max(minCd, maxCd - G.round*0.14);
+        const minCd = bossRound ? 0.9 : 0.28;  // 2배 조밀
+        const maxCd = bossRound ? 1.8 : 0.80;
+        G.spawnCd = Math.max(minCd, maxCd - G.round*0.07);
       }
 
       // 은총 드롭 스폰
@@ -1215,19 +1501,21 @@
       // 적 업데이트
       for(const e of G.enemies){
         e.x -= e.speed*dt;
-        // 지상: 성벽에서 멈춤. 공중: 탑 옆에서 멈춤
-        const wallX = e.fly ? 230 : 170;
+        const wallX = e.fly ? WALL_X_FLY : WALL_X;
         if(e.x <= wallX){
           G.hp -= e.dmg;
           G.shake = e.isBoss ? 0.6 : 0.35;
           G.flash = e.isBoss ? 0.35 : 0.2;
           if(e.isBoss){
-            // 보스는 한 번 대미지 주고 살짝 물러남
-            e.x = wallX + 60;
+            e.x = wallX + 50;
           } else {
             e.dead = true;
           }
-          if(G.hp<=0){ G.hp=0; finishGame(false); return; }
+          if(G.hp<=0){
+            G.hp=0;
+            if(tryResurrect()) { /* 부활 성공 */ }
+            else { finishGame(false); return; }
+          }
         }
       }
       G.enemies = G.enemies.filter(e=>!e.dead);
@@ -1339,21 +1627,59 @@
     ctx.strokeStyle='rgba(253,224,71,0.12)';
     ctx.lineWidth=1;
     ctx.setLineDash([4,4]);
-    ctx.strokeRect(25,275,220,165);
+    ctx.strokeRect(APO_XMIN-5, APO_Y-30, APO_XMAX-APO_XMIN+10, 60);
     ctx.setLineDash([]);
 
-    // 사도 (이동 가능)
+    // 부활 오라 (5배 강화 중일 때)
     const a = APOSTLES[G.sel];
+    if(G.reviveActive>0){
+      const pulse = (Math.sin(performance.now()/120)+1)/2;
+      ctx.save();
+      ctx.translate(G.px, G.py);
+      for(let ring=0; ring<3; ring++){
+        ctx.strokeStyle = `rgba(253,224,71,${0.3+pulse*0.3 - ring*0.08})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22+ring*6+pulse*4, 0, Math.PI*2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 사도
     drawApostle(G.px, G.py, a, 1.25);
 
     // 적
     for(const e of G.enemies) drawEnemy(e);
 
+    // 보스 HP 바 (게임 영역 상단)
+    const boss = G.enemies.find(e=>e.isBoss);
+    if(boss){
+      const bx=10, by=10, bw=W-20, bh=22;
+      ctx.fillStyle='rgba(0,0,0,0.82)';
+      ctx.fillRect(bx-2, by-2, bw+4, bh+4);
+      ctx.strokeStyle='#dc2626'; ctx.lineWidth=2;
+      ctx.strokeRect(bx-2, by-2, bw+4, bh+4);
+      const pct = Math.max(0, boss.hp/boss.maxHp);
+      const g = ctx.createLinearGradient(bx,0,bx+bw,0);
+      g.addColorStop(0,'#7f1d1d'); g.addColorStop(1,'#ef4444');
+      ctx.fillStyle = g;
+      ctx.fillRect(bx, by, bw*pct, bh);
+      ctx.fillStyle='#fff';
+      ctx.font='bold 12px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(`⚠ ${boss.label}  ${Math.ceil(boss.hp)}/${Math.ceil(boss.maxHp)}`, bx+bw/2, by+bh/2);
+    }
+
     // 투사체
     for(const p of G.projs){
       ctx.save();
       ctx.translate(p.x,p.y);
-      drawWeapon(p.wtype, p.color, p.angle, 1.25);
+      if(p.holy){
+        ctx.fillStyle='rgba(253,224,71,0.5)';
+        ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.fill();
+      }
+      drawWeapon(p.wtype, p.color, p.angle, p.holy ? 1.5 : 1.25);
       ctx.restore();
     }
 
@@ -1366,164 +1692,337 @@
     }
     ctx.globalAlpha=1;
 
+    // 라운드 배너 (새 라운드 알림)
+    if(G.roundBanner>0){
+      const t = G.roundBanner / 1.8;
+      const alpha = t > 0.7 ? (1-t)/0.3 : t<0.3 ? t/0.3 : 1;
+      ctx.fillStyle = `rgba(0,0,0,${0.5*alpha})`;
+      ctx.fillRect(0, 220, W, 110);
+      ctx.fillStyle = `rgba(253,224,71,${alpha})`;
+      ctx.font='bold 38px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(`라운드 ${G.round}`, W/2, 265);
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.font='bold 16px sans-serif';
+      const kind = bossKindFor(G.round);
+      ctx.fillText(kind ? `⚠ ${BOSSES[kind].label} 등장!` : '어둠의 군대가 다가온다', W/2, 300);
+    }
+
     // 하나님의 빛 이펙트
     if(G.light>0){
       const t = G.light / 0.7;
-      // 화면 전체 노란 플래시
       ctx.fillStyle = `rgba(253,224,71,${0.55*t})`;
-      ctx.fillRect(0,0,W,H);
-      // 하늘에서 내려오는 빛기둥들
+      ctx.fillRect(0,0,W,GAME_H);
       ctx.fillStyle = `rgba(255,255,210,${0.7*t})`;
-      for(let i=0;i<14;i++){
-        const x = (i*W/14 + 15);
+      for(let i=0;i<10;i++){
+        const x = (i*W/10 + 15);
         const wd = 12 + Math.sin(performance.now()/100+i)*4;
-        ctx.fillRect(x-wd/2, 0, wd, H);
+        ctx.fillRect(x-wd/2, 0, wd, GAME_H);
       }
-      // 중앙 확장 링
-      const rad = (1-t) * 600 + 40;
+      const rad = (1-t) * 400 + 30;
       ctx.strokeStyle = `rgba(255,255,255,${t})`;
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.arc(W/2, 300, rad, 0, Math.PI*2);
+      ctx.arc(W/2, 260, rad, 0, Math.PI*2);
       ctx.stroke();
-      ctx.strokeStyle = `rgba(253,224,71,${t*0.8})`;
-      ctx.lineWidth = 5;
+    }
+
+    // 부활 연출 (예수 강림)
+    if(G.reviveAnim>0){
+      const t = G.reviveAnim / 2.0;
+      // 천상 광채
+      ctx.fillStyle = `rgba(253,224,71,${0.6*t})`;
+      ctx.fillRect(0,0,W,GAME_H);
+      // 중앙 빛줄기
+      ctx.fillStyle = `rgba(255,255,255,${0.8*t})`;
+      ctx.fillRect(W/2-8, 0, 16, GAME_H);
+      // 예수 형상 (심볼)
+      const jy = (1-t) * GAME_H/2 + 50;
+      ctx.fillStyle = `rgba(255,255,255,${t})`;
       ctx.beginPath();
-      ctx.arc(W/2, 300, rad*0.7, 0, Math.PI*2);
-      ctx.stroke();
+      ctx.arc(W/2, jy, 28, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(253,224,71,${t})`;
+      ctx.fillRect(W/2-2, jy-14, 4, 28);
+      ctx.fillRect(W/2-8, jy-6, 16, 4);
+      // "부활!" 텍스트
+      ctx.fillStyle = `rgba(255,255,255,${t})`;
+      ctx.font='bold 36px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('✝ 부활 ✝', W/2, 220);
     }
 
     // 피격 플래시
     if(G.flash>0){
       ctx.fillStyle=`rgba(220,38,38,${G.flash})`;
-      ctx.fillRect(0,0,W,H);
+      ctx.fillRect(0,0,W,GAME_H);
     }
 
     drawHUD();
   }
 
-  // ==== 렌더: 타이틀 ====
+  // ==== 렌더: 일시정지 ====
+  function renderPaused(){
+    renderPlaying();
+    ctx.fillStyle='rgba(0,0,0,0.65)';
+    ctx.fillRect(0,0,W,GAME_H);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='#fde047';
+    ctx.font='bold 52px sans-serif';
+    ctx.fillText('⏸ 일시정지', W/2, 220);
+    ctx.fillStyle='#cbd5e1';
+    ctx.font='15px sans-serif';
+    ctx.fillText('하단 멈춤 버튼을 다시 눌러 재개', W/2, 270);
+    ctx.fillText('또는 타이틀로 돌아가기', W/2, 295);
+
+    if(btn(W/2-110, 335, 220, 52, '🏠 타이틀로')){
+      resetGame();
+      G.state='TITLE';
+    }
+  }
+
+  // ==== 렌더: 타이틀 (세로 레이아웃) ====
   function renderTitle(){
     const g = ctx.createLinearGradient(0,0,0,H);
     g.addColorStop(0,'#1e1b4b');
     g.addColorStop(1,'#581c87');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
 
-    for(let i=0;i<100;i++){
-      const x=(i*127+33)%W, y=(i*73+51)%H;
+    for(let i=0;i<90;i++){
+      const x=(i*97+33)%W, y=(i*73+51)%H;
       const tw=(Math.sin(performance.now()/400+i)+1)/2;
       ctx.fillStyle=`rgba(255,255,255,${0.25+tw*0.6})`;
       ctx.fillRect(x,y,2,2);
     }
 
     ctx.textAlign='center'; ctx.textBaseline='middle';
-    // 타이틀 그림자
     ctx.fillStyle='#4a044e';
-    ctx.font='bold 82px sans-serif';
-    ctx.fillText('12사도', W/2+4, 154);
+    ctx.font='bold 68px sans-serif';
+    ctx.fillText('12사도', W/2+3, 133);
     ctx.fillStyle='#fde047';
-    ctx.fillText('12사도', W/2, 150);
+    ctx.fillText('12사도', W/2, 130);
 
     ctx.fillStyle='#fff';
-    ctx.font='bold 32px sans-serif';
-    ctx.fillText('✝ 성을 지켜라 ✝', W/2, 220);
+    ctx.font='bold 26px sans-serif';
+    ctx.fillText('✝ 성을 지켜라 ✝', W/2, 185);
     ctx.fillStyle='#cbd5e1';
-    ctx.font='15px sans-serif';
-    ctx.fillText('30초 × 5라운드 — 성벽을 지키고 어둠을 물리치세요', W/2, 250);
-    ctx.fillStyle='#fde047';
     ctx.font='13px sans-serif';
-    ctx.fillText('← → ↑ ↓ 사도 이동   ·   SPACE 하나님의 빛 (은총 10)', W/2, 275);
+    ctx.fillText('30초 × 5라운드 — 성벽을 지키고', W/2, 215);
+    ctx.fillText('어둠의 군대를 물리치세요', W/2, 234);
 
-    // 사도 라인업
+    // 사도 라인업 (3x4 그리드)
     for(let i=0;i<12;i++){
-      const x = 85 + i*65;
-      const y = 360 + Math.sin(performance.now()/600+i*0.5)*4;
-      drawApostle(x, y, APOSTLES[i], 0.75);
+      const col = i%4, row = Math.floor(i/4);
+      const x = 80 + col*127;
+      const y = 300 + row*80 + Math.sin(performance.now()/600+i*0.4)*3;
+      drawApostle(x, y, APOSTLES[i], 0.7);
     }
 
-    if(btn(W/2-130, 440, 260, 58, '▶ 게임 시작', '12명의 사도 중에 선택')){
+    if(btn(W/2-130, 600, 260, 72, '▶ 게임 시작', '12 사도 중에 선택')){
       G.state='SELECT';
+      G.previewIdx = -1;
     }
-    if(btn(W/2-130, 508, 260, 42, '🏆 Best Scores')){
+    if(btn(W/2-130, 690, 260, 52, '🏆 Best Scores')){
       G.leaderboard = loadLeaderboard();
       G.state='LEADERBOARD';
     }
 
+    // 조작 안내
+    ctx.fillStyle='rgba(253,224,71,0.8)';
+    ctx.font='bold 13px sans-serif';
+    ctx.fillText('◀▶ 이동   ✨ 하나님의 빛(10)   ✝ 부활(100)', W/2, 800);
+    ctx.fillStyle='rgba(203,213,225,0.7)';
+    ctx.font='11px sans-serif';
+    ctx.fillText('터치 · 마우스 · 키보드 모두 지원', W/2, 820);
+    ctx.fillText('적 2배 · HP 2배 · 30초마다 자동 다음 라운드', W/2, 838);
+
     ctx.fillStyle='rgba(255,255,255,0.4)';
-    ctx.font='12px sans-serif';
-    ctx.fillText('© 12 APOSTLES · Tower Defense Arcade', W/2, 585);
+    ctx.font='11px sans-serif';
+    ctx.fillText('© 12 APOSTLES · Tower Defense Arcade', W/2, 935);
   }
 
-  // ==== 렌더: 캐릭터 선택 ====
+  // ==== 렌더: 캐릭터 선택 (세로 · 첫탭 정보 · 두번째탭 시작) ====
   function renderSelect(){
-    ctx.fillStyle='#1e1b4b';
-    ctx.fillRect(0,0,W,H);
-    for(let i=0;i<70;i++){
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#1e1b4b');
+    g.addColorStop(1,'#3b0764');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    for(let i=0;i<60;i++){
       ctx.fillStyle='rgba(255,255,255,0.35)';
       ctx.fillRect((i*127+17)%W, (i*73+31)%H, 2, 2);
     }
 
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillStyle='#fde047';
-    ctx.font='bold 34px sans-serif';
-    ctx.fillText('⚔ 사도를 선택하세요 ⚔', W/2, 40);
+    ctx.font='bold 24px sans-serif';
+    ctx.fillText('⚔ 사도를 선택하세요 ⚔', W/2, 32);
+    ctx.fillStyle='#cbd5e1';
+    ctx.font='12px sans-serif';
+    ctx.fillText('사도를 탭하면 성경 자료 / 다시 탭하면 시작', W/2, 55);
 
-    const cols=4, rows=3, cw=200, ch=140;
-    const startX=(W - cw*cols)/2;
-    const startY=80;
-    G.hoverIdx = -1;
+    // 4열 × 3행 그리드 (상단 영역)
+    const cols=4, rows=3;
+    const gridTop = 75;
+    const gridH = 300;
+    const cw = W/cols;
+    const ch = gridH/rows;
 
     for(let i=0;i<12;i++){
       const col=i%cols, row=Math.floor(i/cols);
-      const x=startX+col*cw, y=startY+row*ch;
-      const cx=x+12, cy=y+8, cW=cw-24, cH=ch-16;
+      const x = col*cw;
+      const y = gridTop + row*ch;
+      const pad = 6;
+      const cx = x+pad, cy = y+pad;
+      const cW = cw-pad*2, cH = ch-pad*2;
       const hover = G.mx>=cx && G.mx<=cx+cW && G.my>=cy && G.my<=cy+cH;
-      if(hover) G.hoverIdx = i;
+      const isPreview = G.previewIdx === i;
 
-      ctx.fillStyle = hover ? 'rgba(253,224,71,0.2)' : 'rgba(255,255,255,0.06)';
-      roundRect(cx,cy,cW,cH,10,true);
-      ctx.strokeStyle = hover ? '#fde047' : '#6366f1';
-      ctx.lineWidth = hover ? 3 : 2;
-      roundRect(cx,cy,cW,cH,10,false,true);
+      ctx.fillStyle = isPreview ? 'rgba(253,224,71,0.25)'
+                    : hover ? 'rgba(253,224,71,0.12)'
+                    : 'rgba(255,255,255,0.05)';
+      roundRect(cx,cy,cW,cH,9,true);
+      ctx.strokeStyle = isPreview ? '#fde047' : (hover?'#a855f7':'#6366f1');
+      ctx.lineWidth = isPreview ? 3 : 2;
+      roundRect(cx,cy,cW,cH,9,false,true);
 
-      drawApostle(x+cw/2-22, y+78, APOSTLES[i], 0.95);
+      drawApostle(x+cw/2, y+ch/2+2, APOSTLES[i], 0.62);
 
-      // 무기
-      ctx.save();
-      ctx.translate(x+cw/2+30, y+70);
-      drawWeapon(APOSTLES[i].w, APOSTLES[i].color, -0.35, 1.4);
-      ctx.restore();
-
-      // 이름
       ctx.fillStyle='#fff';
-      ctx.font='bold 15px sans-serif';
-      ctx.fillText(APOSTLES[i].name, x+cw/2, y+24);
-      ctx.fillStyle='#cbd5e1';
-      ctx.font='11px sans-serif';
-      ctx.fillText(APOSTLES[i].wn, x+cw/2, y+120);
+      ctx.font='bold 11px sans-serif';
+      ctx.fillText(APOSTLES[i].name, x+cw/2, y+16);
 
       if(hover && G.click){
-        G.sel = i;
-        startGame();
+        if(G.previewIdx === i){
+          G.sel = i;
+          startGame();
+        } else {
+          G.previewIdx = i;
+        }
       }
     }
 
-    // 툴팁
-    if(G.hoverIdx>=0){
-      const a = APOSTLES[G.hoverIdx];
-      ctx.fillStyle='rgba(0,0,0,0.75)';
-      ctx.fillRect(0,H-55,W,55);
+    // 하단 정보 패널 — 선택된 사도 성경 자료
+    const pY = gridTop + gridH + 10;
+    const pH = H - pY - 80;
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    roundRect(8, pY, W-16, pH, 12, true);
+    ctx.strokeStyle='rgba(253,224,71,0.4)';
+    ctx.lineWidth=2;
+    roundRect(8, pY, W-16, pH, 12, false, true);
+
+    if(G.previewIdx < 0){
+      ctx.fillStyle='#94a3b8';
+      ctx.font='bold 16px sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText('☝ 위에서 사도를 탭하세요', W/2, pY + pH/2 - 10);
+      ctx.fillStyle='#64748b';
+      ctx.font='12px sans-serif';
+      ctx.fillText('성경 기반 자료가 표시됩니다', W/2, pY + pH/2 + 12);
+    } else {
+      const a = APOSTLES[G.previewIdx];
+      const info = APOSTLE_INFO[G.previewIdx];
+
+      // 헤더: 큰 이름
+      ctx.textAlign='left';
+      ctx.textBaseline='middle';
       ctx.fillStyle=a.color;
-      ctx.font='bold 19px sans-serif';
-      ctx.fillText(`${a.name} — ${a.desc}`, W/2, H-33);
+      ctx.font='bold 26px sans-serif';
+      ctx.fillText(a.name, 20, pY+28);
+
+      // 오른쪽 미니 사도 + 무기
+      drawApostle(W-45, pY+34, a, 0.9);
+      ctx.save();
+      ctx.translate(W-45, pY+30);
+      drawWeapon(a.w, a.color, -0.3, 1.2);
+      ctx.restore();
+
+      // 이름 아래 무기 스탯 (다음 줄)
       ctx.fillStyle='#cbd5e1';
-      ctx.font='13px sans-serif';
-      ctx.fillText(`공격력 ${a.dmg}  ·  발사 주기 ${a.rate.toFixed(2)}초`, W/2, H-13);
+      ctx.font='bold 15px sans-serif';
+      ctx.fillText(`⚔ ${a.wn}  ·  공격 ${a.dmg}  ·  주기 ${a.rate.toFixed(2)}s`, 20, pY+56);
+
+      // 구분선
+      ctx.strokeStyle='rgba(253,224,71,0.4)';
+      ctx.lineWidth=1;
+      ctx.beginPath();
+      ctx.moveTo(20, pY+74); ctx.lineTo(W-20, pY+74);
+      ctx.stroke();
+
+      // 본문
+      let y = pY + 88;
+      const lineH = 22;
+      const fieldGap = 8;
+      const labelColor = '#fde047';
+      const textColor = '#f1f5f9';
+      const labelFont = 'bold 16px sans-serif';
+      const textFont = '16px sans-serif';
+
+      function drawField(label, text){
+        ctx.textBaseline='top';
+        ctx.fillStyle = labelColor;
+        ctx.font = labelFont;
+        ctx.fillText(label, 20, y);
+        const labelW = ctx.measureText(label).width;
+        ctx.fillStyle = textColor;
+        ctx.font = textFont;
+        y = wrapText(text, 20+labelW+2, y, W-20, lineH);
+        y += fieldGap;
+      }
+
+      drawField('이명  ', info.names);
+      drawField('출생  ', info.origin);
+      drawField('칭호  ', info.title);
+
+      ctx.fillStyle = labelColor;
+      ctx.font = labelFont;
+      ctx.textBaseline='top';
+      ctx.fillText('업적', 20, y);
+      y += lineH;
+      ctx.fillStyle = textColor;
+      ctx.font = textFont;
+      for(const d of info.deeds){
+        y = wrapText('· ' + d, 26, y, W-20, lineH);
+      }
+      y += fieldGap;
+      drawField('활동  ', info.ministry);
+      drawField('순교  ', info.death);
+      if(info.books && info.books !== '—'){
+        drawField('저서  ', info.books);
+      }
+      ctx.textBaseline='middle';
     }
 
-    if(btn(20, 10, 100, 36, '◀ 뒤로')){
-      G.state='TITLE';
+    // 하단 시작 / 뒤로 버튼
+    if(G.previewIdx >= 0){
+      if(btn(W/2-130, H-65, 260, 52, `▶ ${APOSTLES[G.previewIdx].name}(으)로 시작`)){
+        G.sel = G.previewIdx;
+        startGame();
+      }
     }
+    if(btn(10, 10, 70, 32, '◀ 뒤로')){
+      G.state='TITLE';
+      G.previewIdx = -1;
+    }
+  }
+
+  // 텍스트 자동 줄바꿈 — 반환: 다음 y
+  function wrapText(text, x, y, maxRight, lineH){
+    if(!text) return y;
+    const maxW = maxRight - x;
+    const chars = text.split('');
+    let line = '';
+    for(let i=0;i<chars.length;i++){
+      const next = line + chars[i];
+      if(ctx.measureText(next).width > maxW && line.length>0){
+        ctx.fillText(line, x, y);
+        y += lineH;
+        line = chars[i];
+      } else {
+        line = next;
+      }
+    }
+    if(line) { ctx.fillText(line, x, y); y += lineH; }
+    return y;
   }
 
   // ==== 렌더: 업그레이드 ====
@@ -1666,38 +2165,45 @@
     g.addColorStop(1,'#164e63');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
 
-    // 빛
-    for(let i=0;i<80;i++){
+    for(let i=0;i<60;i++){
       const a = (performance.now()/1000 + i)*0.5;
-      const r = 150 + (i%10)*30;
+      const r = 120 + (i%10)*25;
       const x = W/2 + Math.cos(a)*r;
-      const y = 300 + Math.sin(a)*r*0.6;
+      const y = H/2 + Math.sin(a)*r*0.8;
       ctx.fillStyle=`rgba(253,224,71,${0.3 + (i%5)*0.1})`;
       ctx.fillRect(x,y,3,3);
     }
 
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillStyle='#4a044e';
-    ctx.font='bold 78px sans-serif';
-    ctx.fillText('✨ 승 리 ✨', W/2+4, 124);
+    ctx.font='bold 56px sans-serif';
+    ctx.fillText('✨ 승 리 ✨', W/2+3, 153);
     ctx.fillStyle='#fde047';
-    ctx.fillText('✨ 승 리 ✨', W/2, 120);
+    ctx.fillText('✨ 승 리 ✨', W/2, 150);
 
     ctx.fillStyle='#fff';
+    ctx.font='bold 18px sans-serif';
+    ctx.fillText('최종보스 사악한 악마를 물리쳤습니다!', W/2, 210);
+
+    drawApostle(W/2, 380, APOSTLES[G.sel], 2.5);
+
     ctx.font='bold 24px sans-serif';
-    ctx.fillText('최종보스 사악한 악마를 물리쳤습니다!', W/2, 190);
-
-    drawApostle(W/2, 310, APOSTLES[G.sel], 2.2);
-
-    ctx.font='bold 22px sans-serif';
     ctx.fillStyle='#fde047';
-    ctx.fillText(`SCORE  ${G.score}`, W/2, 400);
-    ctx.font='15px sans-serif';
+    ctx.fillText(`SCORE  ${G.score}`, W/2, 530);
+    ctx.font='14px sans-serif';
     ctx.fillStyle='#cbd5e1';
-    ctx.fillText(`${APOSTLES[G.sel].name} · 남은 은총 ${G.grace}`, W/2, 428);
+    ctx.fillText(`${APOSTLES[G.sel].name} · 남은 은총 ${G.grace}`, W/2, 560);
 
-    if(btn(W/2-140, 470, 280, 60, '🏆 점수 기록', qualifiesForLeaderboard(G.score) ? 'BEST 10 진입!' : 'Best Scores 보기')){
+    if(btn(W/2-140, 620, 280, 64, '🏆 점수 기록',
+        qualifiesForLeaderboard(G.score) ? 'BEST 10 진입!' : 'Best Scores 보기')){
       proceedAfterGameOver();
+    }
+    if(btn(W/2-140, 700, 280, 56, '↻ 다시하기', '같은 사도로 바로 재시작')){
+      startGame();
+    }
+    if(btn(W/2-140, 770, 280, 44, '🏠 타이틀로')){
+      resetGame();
+      G.state='TITLE';
     }
   }
 
@@ -1710,21 +2216,29 @@
 
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillStyle='#fca5a5';
-    ctx.font='bold 78px sans-serif';
-    ctx.fillText('💀 패 배', W/2, 140);
+    ctx.font='bold 60px sans-serif';
+    ctx.fillText('💀 패 배', W/2, 220);
     ctx.fillStyle='#fff';
-    ctx.font='bold 24px sans-serif';
-    ctx.fillText('성벽이 무너지고 말았습니다...', W/2, 215);
-    ctx.font='17px sans-serif';
+    ctx.font='bold 20px sans-serif';
+    ctx.fillText('성벽이 무너지고 말았습니다...', W/2, 310);
+    ctx.font='15px sans-serif';
     ctx.fillStyle='#cbd5e1';
-    ctx.fillText(`라운드 ${G.round}까지 버텼습니다`, W/2, 260);
+    ctx.fillText(`라운드 ${G.round}까지 버텼습니다`, W/2, 345);
 
-    ctx.font='bold 26px sans-serif';
+    ctx.font='bold 28px sans-serif';
     ctx.fillStyle='#fde047';
-    ctx.fillText(`SCORE  ${G.score}`, W/2, 340);
+    ctx.fillText(`SCORE  ${G.score}`, W/2, 460);
 
-    if(btn(W/2-140, 410, 280, 60, '🏆 점수 기록', qualifiesForLeaderboard(G.score) ? 'BEST 10 진입!' : 'Best Scores 보기')){
+    if(btn(W/2-140, 560, 280, 64, '🏆 점수 기록',
+        qualifiesForLeaderboard(G.score) ? 'BEST 10 진입!' : 'Best Scores 보기')){
       proceedAfterGameOver();
+    }
+    if(btn(W/2-140, 640, 280, 56, '↻ 다시하기', '같은 사도로 바로 재시작')){
+      startGame();
+    }
+    if(btn(W/2-140, 710, 280, 44, '🏠 타이틀로')){
+      resetGame();
+      G.state='TITLE';
     }
   }
 
@@ -1751,48 +2265,48 @@
 
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillStyle='#fbbf24';
-    ctx.font='bold 44px sans-serif';
-    ctx.fillText('🏆 NEW BEST SCORE! 🏆', W/2, 90);
+    ctx.font='bold 26px sans-serif';
+    ctx.fillText('🏆 NEW BEST SCORE!', W/2, 140);
 
     ctx.fillStyle='#fde047';
-    ctx.font='bold 64px sans-serif';
-    ctx.fillText(String(G.score), W/2, 180);
+    ctx.font='bold 62px sans-serif';
+    ctx.fillText(String(G.score), W/2, 230);
 
     ctx.fillStyle='#cbd5e1';
-    ctx.font='18px sans-serif';
-    ctx.fillText('이니셜을 입력하세요 (최대 10자)', W/2, 260);
-    // HTML input 이 이 자리(y≈300)에 오버레이됩니다
+    ctx.font='16px sans-serif';
+    ctx.fillText('이니셜을 입력하세요 (최대 10자)', W/2, 320);
+    // HTML input 이 y=360 위치에 오버레이됨
 
     ctx.fillStyle='#94a3b8';
-    ctx.font='13px sans-serif';
-    ctx.fillText(`${G.nameInput.length} / 10`, W/2, 390);
+    ctx.font='12px sans-serif';
+    ctx.fillText(`${G.nameInput.length} / 10`, W/2, 470);
 
     const canSubmit = G.nameInput.trim().length > 0;
     ctx.fillStyle = canSubmit ? '#f59e0b' : '#4b5563';
-    roundRect(W/2-140, 430, 280, 60, 12, true);
+    roundRect(W/2-130, 540, 260, 64, 12, true);
     ctx.strokeStyle='#78350f'; ctx.lineWidth=3;
-    roundRect(W/2-140, 430, 280, 60, 12, false, true);
+    roundRect(W/2-130, 540, 260, 64, 12, false, true);
     ctx.fillStyle=canSubmit?'#78350f':'#1f2937';
-    ctx.font='bold 20px sans-serif';
-    ctx.fillText('▶ 등록', W/2, 452);
+    ctx.font='bold 22px sans-serif';
+    ctx.fillText('▶ 등록', W/2, 564);
     ctx.font='12px sans-serif';
-    ctx.fillText('탭 또는 Enter', W/2, 474);
-    const overBtn = G.mx>=W/2-140 && G.mx<=W/2+140 && G.my>=430 && G.my<=490;
+    ctx.fillText('탭 또는 Enter', W/2, 588);
+    const overBtn = G.mx>=W/2-130 && G.mx<=W/2+130 && G.my>=540 && G.my<=604;
     if(overBtn && G.click && canSubmit) submitName();
 
     ctx.fillStyle='rgba(255,255,255,0.55)';
     ctx.font='13px sans-serif';
-    ctx.fillText('모바일은 입력창을 탭하면 키보드가 나옵니다', W/2, 520);
+    ctx.fillText('모바일은 입력창을 탭하면 키보드가 나옵니다', W/2, 650);
   }
 
-  // ==== 렌더: 리더보드 ====
+  // ==== 렌더: 리더보드 (세로 레이아웃) ====
   function renderLeaderboard(){
     const g = ctx.createLinearGradient(0,0,0,H);
     g.addColorStop(0,'#1e1b4b');
     g.addColorStop(1,'#3b0764');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
 
-    for(let i=0;i<70;i++){
+    for(let i=0;i<60;i++){
       const x=(i*127+13)%W, y=(i*73+17)%H;
       const tw=(Math.sin(performance.now()/400+i)+1)/2;
       ctx.fillStyle=`rgba(255,255,255,${0.2+tw*0.4})`;
@@ -1801,75 +2315,73 @@
 
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillStyle='#fde047';
-    ctx.font='bold 44px sans-serif';
+    ctx.font='bold 28px sans-serif';
     ctx.fillText('🏆 BEST SCORES 🏆', W/2, 50);
 
     const board = G.leaderboard.length ? G.leaderboard : loadLeaderboard();
 
     // 헤더
     ctx.fillStyle='#94a3b8';
-    ctx.font='bold 13px sans-serif';
+    ctx.font='bold 11px sans-serif';
     ctx.textAlign='left';
-    ctx.fillText('RANK', 115, 100);
-    ctx.fillText('NAME', 205, 100);
+    ctx.fillText('#', 20, 100);
+    ctx.fillText('NAME', 50, 100);
     ctx.textAlign='right';
-    ctx.fillText('SCORE', 620, 100);
-    ctx.fillText('ROUND', 720, 100);
-    ctx.fillText('APOSTLE', 850, 100);
+    ctx.fillText('SCORE', 360, 100);
+    ctx.fillText('R', 430, 100);
+    ctx.fillText('APOSTLE', 520, 100);
     ctx.strokeStyle='#6366f1'; ctx.lineWidth=1;
-    ctx.beginPath(); ctx.moveTo(100,110); ctx.lineTo(860,110); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(15,110); ctx.lineTo(W-15,110); ctx.stroke();
 
     if(board.length===0){
       ctx.fillStyle='#94a3b8';
-      ctx.font='20px sans-serif';
+      ctx.font='16px sans-serif';
       ctx.textAlign='center';
-      ctx.fillText('아직 기록이 없습니다', W/2, 260);
+      ctx.fillText('아직 기록이 없습니다', W/2, 320);
     } else {
-      const rowH = 36;
+      const rowH = 44;
       for(let i=0;i<Math.min(10, board.length);i++){
         const e = board[i];
         const y = 135 + i*rowH;
-        // 내 기록 하이라이트
         const isMine = e.score === G.score && e.name === G.nameInput.trim() && G.nameInput.trim().length>0;
         if(isMine){
-          ctx.fillStyle='rgba(253,224,71,0.18)';
-          ctx.fillRect(100, y-16, 760, rowH-2);
+          ctx.fillStyle='rgba(253,224,71,0.2)';
+          ctx.fillRect(15, y-18, W-30, rowH-4);
         } else if(i%2===0){
           ctx.fillStyle='rgba(255,255,255,0.04)';
-          ctx.fillRect(100, y-16, 760, rowH-2);
+          ctx.fillRect(15, y-18, W-30, rowH-4);
         }
 
         const medalColor = i===0?'#fbbf24':i===1?'#e5e7eb':i===2?'#d97706':'#60a5fa';
         ctx.fillStyle=medalColor;
-        ctx.font='bold 20px sans-serif';
+        ctx.font='bold 17px sans-serif';
         ctx.textAlign='left';
-        ctx.fillText(`#${i+1}`, 115, y);
+        ctx.fillText(`#${i+1}`, 20, y);
 
         ctx.fillStyle='#fff';
-        ctx.font='bold 18px monospace';
-        ctx.fillText((e.name || '').slice(0,10), 205, y);
+        ctx.font='bold 14px monospace';
+        ctx.fillText((e.name || '').slice(0,10), 50, y);
 
         ctx.textAlign='right';
         ctx.fillStyle='#fde047';
-        ctx.font='bold 20px sans-serif';
-        ctx.fillText(String(e.score), 620, y);
+        ctx.font='bold 17px sans-serif';
+        ctx.fillText(String(e.score), 400, y);
 
         ctx.fillStyle='#cbd5e1';
-        ctx.font='16px sans-serif';
-        ctx.fillText(String(e.round), 720, y);
-
         ctx.font='14px sans-serif';
-        ctx.fillText(e.apostle || '-', 850, y);
+        ctx.fillText(String(e.round), 445, y);
+
+        ctx.font='11px sans-serif';
+        ctx.fillText(e.apostle || '-', W-20, y);
       }
     }
 
-    if(btn(W/2-230, H-70, 210, 50, '↻ 다시 플레이')){
-      const savedSel = G.sel;
+    if(btn(20, H-80, 230, 56, '↻ 다시 플레이')){
       resetGame();
-      G.sel = savedSel;
       G.state='SELECT';
+      G.previewIdx = -1;
     }
-    if(btn(W/2+20, H-70, 210, 50, '🏠 타이틀로')){
+    if(btn(W-250, H-80, 230, 56, '🏠 타이틀로')){
       resetGame();
       G.state='TITLE';
     }
@@ -1882,14 +2394,18 @@
     G.upg={dmg:1,cnt:1,spd:1};
     G.spawnCd=0; G.fireCd=0; G.dropCd=2;
     G.shake=0; G.flash=0;
-    G.px=115; G.py=342;
+    G.px=80; G.py=APO_Y;
     G.light=0; G.lightCd=0;
     G.bossSpawned=false;
     G.nameInput='';
+    G.previewIdx=-1;
+    G.reviveActive=0; G.reviveAnim=0;
+    G.roundBanner=0;
   }
   function startGame(){
     resetGame();
     G.state='PLAYING';
+    G.roundBanner = 1.5;
   }
 
   // ==== 메인 루프 ====
@@ -1903,7 +2419,7 @@
       case 'TITLE': renderTitle(); break;
       case 'SELECT': renderSelect(); break;
       case 'PLAYING': renderPlaying(); break;
-      case 'UPGRADE': renderUpgrade(); break;
+      case 'PAUSED': renderPaused(); break;
       case 'WIN': renderWin(); break;
       case 'LOSE': renderLose(); break;
       case 'NAME_ENTRY': renderNameEntry(); break;
