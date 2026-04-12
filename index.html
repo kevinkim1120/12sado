@@ -248,10 +248,10 @@
 
   // 중간보스 / 최종보스
   const BOSSES = {
-    snake:     { label:'사악한 뱀',      hp:750,  spd:8,  size:36, color:'#166534', reward:40,  dmg:32, fly:false },
-    devil:     { label:'사악한 악마',    hp:900,  spd:8,  size:46, color:'#7f1d1d', reward:80,  dmg:45, fly:false },
-    judas:     { label:'배신자 가룟 유다', hp:2000, spd:10, size:38, color:'#4b5563', reward:60,  dmg:35, fly:false },
-    beelzebub: { label:'마왕 바알세붑',  hp:3000, spd:7,  size:52, color:'#1a2e05', reward:120, dmg:55, fly:false },
+    snake:     { label:'사악한 뱀',      hp:750,  spd:12, size:36, color:'#166534', reward:40,  dmg:32, fly:false },
+    devil:     { label:'사악한 악마',    hp:900,  spd:12, size:46, color:'#7f1d1d', reward:80,  dmg:45, fly:false },
+    judas:     { label:'배신자 가룟 유다', hp:2000, spd:15, size:38, color:'#4b5563', reward:60,  dmg:35, fly:false },
+    beelzebub: { label:'마왕 바알세붑',  hp:3000, spd:11, size:52, color:'#1a2e05', reward:120, dmg:55, fly:false },
   };
 
   // 하단 패널 내 버튼 좌표 (세로 레이아웃)
@@ -1394,7 +1394,7 @@
 
     // --- Row 2: 업그레이드 4 버튼 ---
     // 공격력 MAX이고 미진화 → 진화 선택 UI
-    if(G.upg.dmg>=4 && !G.evolved){
+    if(G.upg.dmg>=3 && !G.evolved){
       const b = BTNS.upDmg;
       const hw = Math.floor(b.w/2)-2;
       // 관통 버튼
@@ -1403,7 +1403,7 @@
       drawEvolveBtn(b.x+hw+4, b.y, hw, b.h, '💥', '폭발', 'explode');
     } else {
       const dmgLabel = G.evolved ? `${G.evolveType==='pierce'?'🔱':'💥'}x${G.upg.dmg.toFixed(2)}` : `x${G.upg.dmg.toFixed(2)}`;
-      drawUpgradeButton(BTNS.upDmg, '⚔', '공격력', dmgLabel, cost_dmg, G.upg.dmg>=4);
+      drawUpgradeButton(BTNS.upDmg, '⚔', '공격력', dmgLabel, cost_dmg, G.upg.dmg>=3);
     }
     drawUpgradeButton(BTNS.upCnt,  '➕', '무기',   `${G.upg.cnt}개`,            cost_cnt, G.upg.cnt>=4);
     drawUpgradeButton(BTNS.upSpd,  '⚡', '공속',   `x${G.upg.spd.toFixed(2)}`, cost_spd, G.upg.spd>=3);
@@ -1447,7 +1447,7 @@
         G.click = false;
       }
       else if(G.state === 'PLAYING'){
-        if(ptInBtn(p, BTNS.upDmg) && G.grace>=cost_dmg && G.upg.dmg<4){
+        if(ptInBtn(p, BTNS.upDmg) && G.grace>=cost_dmg && G.upg.dmg<3){
           G.grace -= cost_dmg; G.upg.dmg += 0.25; G.click=false;
         }
         else if(ptInBtn(p, BTNS.upCnt) && G.grace>=cost_cnt && G.upg.cnt<4){
@@ -1714,7 +1714,7 @@
       spawnHit(e.x, e.y, '#fde047');
       if(e.hp<=0){
         e.dead = true;
-        G.grace += e.reward;
+        G.grace += Math.ceil(e.reward*0.7);
         G.score += e.reward;
         spawnDeath(e.x, e.y, e.color);
       }
@@ -1983,7 +1983,7 @@
         d.spin += 3*dt;
         const dx = d.x - G.px, dy = d.y - G.py;
         if(dx*dx + dy*dy < 32*32){
-          G.grace += d.val;
+          G.grace += Math.ceil(d.val*0.7);
           G.score += d.val;
           d.dead = true;
           spawnHit(d.x, d.y, '#fde047');
@@ -2022,7 +2022,7 @@
                   spawnHit(o.x,o.y,'#f97316');
                   if(o.hp<=0){
                     o.dead=true;
-                    G.grace+=o.reward;
+                    G.grace+=Math.ceil(o.reward*0.7);
                     G.score+=o.reward;
                     spawnDeath(o.x,o.y,o.color);
                   }
@@ -2032,7 +2032,7 @@
             if(p.hitSet.size >= p.maxHits) p.dead = true;
             if(e.hp<=0){
               e.dead = true;
-              G.grace += e.reward;
+              G.grace += Math.ceil(e.reward*0.7);
               G.score += e.reward;
               spawnDeath(e.x, e.y, e.color);
             }
@@ -2094,7 +2094,7 @@
     ctx.fillStyle = '#fde047';
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign='center';
-    ctx.fillText(`+${d.val}`, 0, 22);
+    ctx.fillText(`+${Math.ceil(d.val*0.7)}`, 0, 22);
     ctx.restore();
   }
 
