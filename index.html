@@ -238,16 +238,20 @@
 
   // 적 HP (요청으로 반으로 감소)
   const ENEMIES = {
-    skel:  { hp:16, spd:50, size:13, color:'#e5e7eb', reward:2,  dmg:4,  fly:false },
-    imp:   { hp:24, spd:29, size:14, color:'#dc2626', reward:3,  dmg:7,  fly:false },
-    demon: { hp:28, spd:40, size:15, color:'#7e22ce', reward:5,  dmg:8,  fly:true  },
-    satan: { hp:75, spd:20, size:22, color:'#6b21a8', reward:10, dmg:18, fly:false },
+    skel:     { hp:16, spd:50, size:13, color:'#e5e7eb', reward:2,  dmg:4,  fly:false },
+    shielder: { hp:18, spd:45, size:14, color:'#d4d4d8', reward:4,  dmg:5,  fly:false },
+    imp:      { hp:24, spd:29, size:14, color:'#dc2626', reward:3,  dmg:7,  fly:false },
+    healer:   { hp:20, spd:28, size:14, color:'#16a34a', reward:8,  dmg:4,  fly:false },
+    demon:    { hp:28, spd:40, size:15, color:'#7e22ce', reward:5,  dmg:8,  fly:true  },
+    satan:    { hp:75, spd:20, size:22, color:'#6b21a8', reward:10, dmg:18, fly:false },
   };
 
-  // 중간보스 / 최종보스 (HP 반으로)
+  // 중간보스 / 최종보스
   const BOSSES = {
-    snake: { label:'사악한 뱀',   hp:750, spd:8, size:36, color:'#166534', reward:40, dmg:32, fly:false },
-    devil: { label:'사악한 악마', hp:900, spd:8, size:46, color:'#7f1d1d', reward:80, dmg:45, fly:false },
+    snake:     { label:'사악한 뱀',      hp:750,  spd:8,  size:36, color:'#166534', reward:40,  dmg:32, fly:false },
+    devil:     { label:'사악한 악마',    hp:900,  spd:8,  size:46, color:'#7f1d1d', reward:80,  dmg:45, fly:false },
+    judas:     { label:'배신자 가룟 유다', hp:2000, spd:10, size:38, color:'#4b5563', reward:60,  dmg:35, fly:false },
+    beelzebub: { label:'마왕 바알세붑',  hp:3000, spd:7,  size:52, color:'#1a2e05', reward:120, dmg:55, fly:false },
   };
 
   // 하단 패널 내 버튼 좌표 (세로 레이아웃)
@@ -257,23 +261,29 @@
   // Row 3 (스페셜/일시정지): y 695-780 (h 85)  light, revive, pause
   // Row 4 (이동):    y 790-940 (h 150)  left, right
   const BTNS = {
-    // 업그레이드 4개 (항상 표시, 조건 충족시 누를 수 있음)
-    upDmg:  { x: 10,  y: 600, w: 128, h: 85, key:'dmg' },
-    upCnt:  { x: 142, y: 600, w: 128, h: 85, key:'cnt' },
-    upSpd:  { x: 274, y: 600, w: 128, h: 85, key:'spd' },
-    upHeal: { x: 406, y: 600, w: 124, h: 85, key:'heal' },
-    // 스페셜 2개 + 일시정지
-    special: { x: 10,  y: 695, w: 220, h: 85 },
-    revive:  { x: 234, y: 695, w: 198, h: 85 },
-    pause:   { x: 436, y: 695, w: 94,  h: 85 },
-    // 이동
-    left:    { x: 10,  y: 790, w: 250, h: 150 },
-    right:   { x: 280, y: 790, w: 250, h: 150 },
+    // Row 2: 업그레이드 (y594, h66)
+    upDmg:  { x: 10,  y: 594, w: 128, h: 66 },
+    upCnt:  { x: 142, y: 594, w: 128, h: 66 },
+    upSpd:  { x: 274, y: 594, w: 128, h: 66 },
+    upHeal: { x: 406, y: 594, w: 124, h: 66 },
+    // Row 3: 공격 스킬 (y664, h66)
+    special: { x: 10,  y: 664, w: 170, h: 66 },
+    wind:    { x: 184, y: 664, w: 170, h: 66 },
+    summon:  { x: 358, y: 664, w: 172, h: 66 },
+    // Row 4: 방어 스킬 + 일시정지 (y734, h66)
+    shield:  { x: 10,  y: 734, w: 170, h: 66 },
+    revive:  { x: 184, y: 734, w: 170, h: 66 },
+    pause:   { x: 358, y: 734, w: 172, h: 66 },
+    // Row 5: 이동 (y804, h146)
+    left:    { x: 10,  y: 804, w: 250, h: 146 },
+    right:   { x: 280, y: 804, w: 250, h: 146 },
   };
 
   // ==== 게임 상태 ====
   const G = {
     state:'TITLE', sel:0,
+    difficulty:'easy', // 'easy' or 'hard'
+    maxRound:5,
     round:1, timer:30,
     hp:100, hpMax:100, grace:0,
     score:0,
@@ -290,13 +300,26 @@
     bossSpawned:false,
     nameInput:'',
     leaderboard:[],
-    // 캐릭터 선택 미리보기 (첫 탭)
     previewIdx:-1,
     // 부활 특수기술
-    reviveActive:0,   // 부활 강화 효과 남은 시간 (10s)
-    reviveAnim:0,     // 부활 연출 진행 시간
+    reviveActive:0,
+    reviveAnim:0,
+    // 성령의 바람
+    windActive:0,
+    windAnim:0,
+    // 기도의 방패
+    shieldActive:0,
+    shieldAnim:0,
+    // 동료 소환
+    allyActive:0,
+    allyIdx:-1,
+    allyX:120,
+    allyFireCd:0,
+    // 무기 진화
+    evolved:false,
+    evolveType:'', // 'pierce' or 'explode'
     // 일시정지 / 라운드 연출
-    roundBanner:0,    // 라운드 배너 남은 시간
+    roundBanner:0,
   };
 
   // ==== 리더보드 저장 (localStorage) ====
@@ -319,7 +342,7 @@
   }
   function submitScoreEntry(name, score, round, apostleName){
     const board = loadLeaderboard();
-    board.push({name, score, round, apostle:apostleName, date:Date.now()});
+    board.push({name, score, round, apostle:apostleName, difficulty:G.difficulty, date:Date.now()});
     board.sort((a,b)=>b.score-a.score);
     const top = board.slice(0,10);
     saveLeaderboard(top);
@@ -813,6 +836,226 @@
       ctx.moveTo(6, 22); ctx.lineTo(8, 34); ctx.lineTo(10, 22); ctx.closePath();
       ctx.fill();
     }
+    else if(e.type==='judas'){
+      // 배신자 가룟 유다 — 타락한 사도
+      const sway = Math.sin(performance.now()/300)*3;
+      // 어두운 로브 (몸)
+      ctx.fillStyle='#374151';
+      ctx.beginPath();
+      ctx.moveTo(-18,-6); ctx.lineTo(18,-6);
+      ctx.lineTo(24,e.size); ctx.lineTo(-24,e.size);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.stroke();
+      // 로브 줄무늬
+      ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(0,-4); ctx.lineTo(0,e.size); ctx.stroke();
+      // 후드
+      ctx.fillStyle='#1f2937';
+      ctx.beginPath();
+      ctx.arc(0,-10,16, Math.PI*0.85, Math.PI*0.15); ctx.fill();
+      // 얼굴
+      ctx.fillStyle='#d4c5a9';
+      ctx.beginPath(); ctx.arc(0,-12,12,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#78716c'; ctx.lineWidth=1; ctx.stroke();
+      // 붉은 눈 (타락)
+      ctx.fillStyle='#dc2626';
+      ctx.beginPath();
+      ctx.arc(-4,-14,2.5,0,Math.PI*2);
+      ctx.arc(4,-14,2.5,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle='#000';
+      ctx.beginPath();
+      ctx.arc(-4,-14,1,0,Math.PI*2);
+      ctx.arc(4,-14,1,0,Math.PI*2);
+      ctx.fill();
+      // 일그러진 입
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.5;
+      ctx.beginPath();
+      ctx.moveTo(-5,-6); ctx.quadraticCurveTo(0,-3,5,-6); ctx.stroke();
+      // 은화 주머니 (오른손)
+      ctx.fillStyle='#92400e';
+      ctx.beginPath(); ctx.arc(20+sway,-2,10,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#451a03'; ctx.lineWidth=1.5; ctx.stroke();
+      // 주머니 끈
+      ctx.strokeStyle='#78350f'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(16+sway,-10); ctx.lineTo(20+sway,-2); ctx.stroke();
+      // 은화 반짝
+      ctx.fillStyle='#e5e7eb';
+      ctx.beginPath(); ctx.arc(18+sway,-4,3,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#9ca3af';
+      ctx.beginPath(); ctx.arc(22+sway,0,2.5,0,Math.PI*2); ctx.fill();
+      // "30" 표시
+      ctx.fillStyle='#fde047';
+      ctx.font='bold 7px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('30', 20+sway,-2);
+      // 어둠 오라
+      const pulse = (Math.sin(performance.now()/250)+1)/2;
+      ctx.strokeStyle=`rgba(107,33,168,${0.3+pulse*0.3})`;
+      ctx.lineWidth=3;
+      ctx.beginPath(); ctx.arc(0,0,e.size+6+pulse*4,0,Math.PI*2); ctx.stroke();
+    }
+    else if(e.type==='beelzebub'){
+      // 마왕 바알세붑 — 파리의 왕, 거대 곤충 악마
+      const flap = (Math.sin(performance.now()/60)+1)/2;
+      const glow = (Math.sin(performance.now()/280)+1)/2;
+      // 거대 파리 날개 (4장)
+      ctx.fillStyle=`rgba(147,197,253,${0.25+flap*0.15})`;
+      ctx.strokeStyle='rgba(96,165,250,0.4)'; ctx.lineWidth=2;
+      // 왼쪽 위 날개
+      ctx.beginPath();
+      ctx.ellipse(-e.size+5, -20-flap*8, 40, 18, -0.4, 0, Math.PI*2);
+      ctx.fill(); ctx.stroke();
+      // 왼쪽 아래 날개
+      ctx.beginPath();
+      ctx.ellipse(-e.size+10, 10+flap*5, 32, 14, -0.6, 0, Math.PI*2);
+      ctx.fill(); ctx.stroke();
+      // 오른쪽 위 날개
+      ctx.beginPath();
+      ctx.ellipse(e.size-5, -20-flap*8, 40, 18, 0.4, 0, Math.PI*2);
+      ctx.fill(); ctx.stroke();
+      // 오른쪽 아래 날개
+      ctx.beginPath();
+      ctx.ellipse(e.size-10, 10+flap*5, 32, 14, 0.6, 0, Math.PI*2);
+      ctx.fill(); ctx.stroke();
+      // 몸통 (어두운 녹색)
+      const bg = ctx.createRadialGradient(0,-5,8, 0,0,e.size);
+      bg.addColorStop(0,'#365314');
+      bg.addColorStop(1,e.color);
+      ctx.fillStyle=bg;
+      ctx.beginPath(); ctx.arc(0,0,e.size,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=4; ctx.stroke();
+      // 갑각 무늬
+      ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,-e.size+5); ctx.lineTo(0,e.size-5); ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0,-5,e.size-6,e.size/2-4,0, Math.PI*0.8, Math.PI*0.2);
+      ctx.stroke();
+      // 복합 눈 (파리 눈, 좌우 큰 반구)
+      ctx.fillStyle='#dc2626';
+      ctx.beginPath(); ctx.arc(-18,-8,14,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(18,-8,14,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#450a0a'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(-18,-8,14,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(18,-8,14,0,Math.PI*2); ctx.stroke();
+      // 눈 격자 (복합 눈 질감)
+      ctx.strokeStyle='rgba(0,0,0,0.3)'; ctx.lineWidth=0.8;
+      for(let i=-1;i<=1;i++){
+        ctx.beginPath(); ctx.moveTo(-18+i*6,-20); ctx.lineTo(-18+i*6,4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(18+i*6,-20); ctx.lineTo(18+i*6,4); ctx.stroke();
+      }
+      // 눈 광택
+      ctx.fillStyle=`rgba(253,224,71,${0.4+glow*0.4})`;
+      ctx.beginPath(); ctx.arc(-18,-8,5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(18,-8,5,0,Math.PI*2); ctx.fill();
+      // 큰 턱 (맨디블)
+      ctx.fillStyle='#1c1917';
+      ctx.beginPath();
+      ctx.moveTo(-12,e.size-12); ctx.lineTo(-20,e.size+18); ctx.lineTo(-4,e.size-4);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(12,e.size-12); ctx.lineTo(20,e.size+18); ctx.lineTo(4,e.size-4);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.5;
+      ctx.beginPath();
+      ctx.moveTo(-12,e.size-12); ctx.lineTo(-20,e.size+18); ctx.lineTo(-4,e.size-4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(12,e.size-12); ctx.lineTo(20,e.size+18); ctx.lineTo(4,e.size-4);
+      ctx.stroke();
+      // 더듬이 (촉각)
+      ctx.strokeStyle='#1c1917'; ctx.lineWidth=3;
+      ctx.beginPath();
+      ctx.moveTo(-10,-e.size+5);
+      ctx.quadraticCurveTo(-25,-e.size-20,-35,-e.size-10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(10,-e.size+5);
+      ctx.quadraticCurveTo(25,-e.size-20,35,-e.size-10);
+      ctx.stroke();
+      // 더듬이 끝 구체
+      ctx.fillStyle='#365314';
+      ctx.beginPath(); ctx.arc(-35,-e.size-10,4,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(35,-e.size-10,4,0,Math.PI*2); ctx.fill();
+      // 독기 오라
+      ctx.strokeStyle=`rgba(34,197,94,${0.2+glow*0.3})`;
+      ctx.lineWidth=4;
+      ctx.beginPath(); ctx.arc(0,0,e.size+10+glow*6,0,Math.PI*2); ctx.stroke();
+      // 작은 파리들 주변 비행
+      for(let i=0;i<5;i++){
+        const fa = performance.now()/400 + i*Math.PI*2/5;
+        const fx = Math.cos(fa)*(e.size+20);
+        const fy = Math.sin(fa)*(e.size+15);
+        ctx.fillStyle='#000';
+        ctx.beginPath(); ctx.arc(fx,fy,3,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='rgba(200,200,200,0.5)';
+        ctx.beginPath(); ctx.ellipse(fx-2,fy-2,3,1.5,-0.5,0,Math.PI*2); ctx.fill();
+      }
+    }
+    else if(e.type==='healer'){
+      // 치유 악마 — 녹색 아우라, 주변 적 회복
+      ctx.fillStyle='#450a0a';
+      ctx.fillRect(-6,e.size-2,4,6);
+      ctx.fillRect(2,e.size-2,4,6);
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(0,0,e.size,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#14532d'; ctx.lineWidth=2; ctx.stroke();
+      // 뿔 (작은)
+      ctx.fillStyle='#14532d';
+      ctx.beginPath();
+      ctx.moveTo(-5,-e.size+1); ctx.lineTo(-8,-e.size-5); ctx.lineTo(-2,-e.size+1); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(5,-e.size+1); ctx.lineTo(8,-e.size-5); ctx.lineTo(2,-e.size+1); ctx.closePath(); ctx.fill();
+      // 녹색 눈
+      ctx.fillStyle='#bbf7d0';
+      ctx.beginPath(); ctx.arc(-4,-2,2.5,0,Math.PI*2); ctx.arc(4,-2,2.5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000';
+      ctx.beginPath(); ctx.arc(-4,-2,1,0,Math.PI*2); ctx.arc(4,-2,1,0,Math.PI*2); ctx.fill();
+      // 십자 표시 (치유 상징)
+      ctx.fillStyle='#4ade80';
+      ctx.fillRect(-1.5,3,3,8);
+      ctx.fillRect(-4,5.5,8,3);
+      // 치유 오라
+      const pulse = (Math.sin(performance.now()/300)+1)/2;
+      ctx.strokeStyle=`rgba(74,222,128,${0.3+pulse*0.3})`;
+      ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(0,0,e.size+8+pulse*5,0,Math.PI*2); ctx.stroke();
+    }
+    else if(e.type==='shielder'){
+      // 방패 해골 — 첫 타격 무효
+      ctx.fillStyle='#6b7280';
+      ctx.fillRect(-5,e.size-2,3,5);
+      ctx.fillRect(2,e.size-2,3,5);
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(0,0,e.size,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#6b7280'; ctx.lineWidth=2; ctx.stroke();
+      // 눈구멍
+      ctx.fillStyle='#000';
+      ctx.beginPath();
+      ctx.arc(-4,-2,2.8,0,Math.PI*2); ctx.arc(4,-2,2.8,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ef4444';
+      ctx.beginPath();
+      ctx.arc(-4,-2,1,0,Math.PI*2); ctx.arc(4,-2,1,0,Math.PI*2); ctx.fill();
+      // 이빨
+      ctx.strokeStyle='#000'; ctx.lineWidth=1;
+      ctx.beginPath();
+      ctx.moveTo(-5,5); ctx.lineTo(-3,3); ctx.lineTo(-1,5); ctx.lineTo(1,3); ctx.lineTo(3,5); ctx.lineTo(5,3);
+      ctx.stroke();
+      // 방패 (살아있을 때)
+      if(e.shielded){
+        ctx.fillStyle='rgba(96,165,250,0.5)';
+        ctx.beginPath(); ctx.arc(0,0,e.size+5,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle='#3b82f6'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.arc(0,0,e.size+5,0,Math.PI*2); ctx.stroke();
+        // 방패 아이콘
+        ctx.fillStyle='#60a5fa';
+        ctx.beginPath();
+        ctx.moveTo(-8,-e.size-6); ctx.lineTo(8,-e.size-6);
+        ctx.lineTo(8,-e.size+2); ctx.lineTo(0,-e.size+8); ctx.lineTo(-8,-e.size+2);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle='#2563eb'; ctx.lineWidth=1; ctx.stroke();
+      }
+    }
     else if(e.type==='demon'){
       // 박쥐처럼 날아다니는 악마
       const flap = (Math.sin(performance.now()/80)+1)/2;
@@ -1113,7 +1356,7 @@
     ctx.fillStyle='#fde047';
     ctx.font='bold 14px sans-serif';
     ctx.textAlign='left';
-    ctx.fillText(`R ${G.round}/5`, 10, PANEL_Y+14);
+    ctx.fillText(`R ${G.round}/${G.maxRound}`, 10, PANEL_Y+14);
 
     ctx.textAlign='center';
     if(boss){
@@ -1144,23 +1387,48 @@
     // --- 업그레이드 비용 계산 ---
     const dmgLvl = Math.round((G.upg.dmg-1)/0.25);
     const spdLvl = Math.round((G.upg.spd-1)/0.2);
-    const cost_dmg = 20 + dmgLvl*18;
-    const cost_cnt = 40 + (G.upg.cnt-1)*40;
-    const cost_spd = 25 + spdLvl*18;
-    const cost_heal = 30;
+    const cost_dmg = 15 + dmgLvl*12;
+    const cost_cnt = 30 + (G.upg.cnt-1)*25;
+    const cost_spd = 18 + spdLvl*12;
+    const cost_heal = 20;
 
     // --- Row 2: 업그레이드 4 버튼 ---
-    drawUpgradeButton(BTNS.upDmg,  '⚔', '공격력', `x${G.upg.dmg.toFixed(2)}`, cost_dmg, G.upg.dmg>=4);
+    // 공격력 MAX이고 미진화 → 진화 선택 UI
+    if(G.upg.dmg>=4 && !G.evolved){
+      const b = BTNS.upDmg;
+      const hw = Math.floor(b.w/2)-2;
+      // 관통 버튼
+      drawEvolveBtn(b.x, b.y, hw, b.h, '🔱', '관통', 'pierce');
+      // 폭발 버튼
+      drawEvolveBtn(b.x+hw+4, b.y, hw, b.h, '💥', '폭발', 'explode');
+    } else {
+      const dmgLabel = G.evolved ? `${G.evolveType==='pierce'?'🔱':'💥'}x${G.upg.dmg.toFixed(2)}` : `x${G.upg.dmg.toFixed(2)}`;
+      drawUpgradeButton(BTNS.upDmg, '⚔', '공격력', dmgLabel, cost_dmg, G.upg.dmg>=4);
+    }
     drawUpgradeButton(BTNS.upCnt,  '➕', '무기',   `${G.upg.cnt}개`,            cost_cnt, G.upg.cnt>=4);
     drawUpgradeButton(BTNS.upSpd,  '⚡', '공속',   `x${G.upg.spd.toFixed(2)}`, cost_spd, G.upg.spd>=3);
     drawUpgradeButton(BTNS.upHeal, '❤', '회복',   `+30 HP`,                    cost_heal, G.hp>=G.hpMax);
 
-    // --- Row 3: 스페셜 / 부활 / 일시정지 ---
-    const canCast = G.grace>=10 && G.lightCd<=0;
-    const canRevive = G.grace>=100 && G.reviveActive<=0;
-    drawControlButton(BTNS.special, '✨', '하나님의 빛',
+    // --- Row 3: 공격 스킬 ---
+    const canCast = G.grace>=20 && G.lightCd<=0;
+    const canWind = G.grace>=30 && G.windActive<=0;
+    const canSummon = G.grace>=50 && G.allyActive<=0;
+    drawControlButton(BTNS.special, '✨', '빛',
       pointersInSpecial(), !canCast,
-      G.lightCd>0 ? `쿨 ${G.lightCd.toFixed(1)}s` : '은총 10');
+      G.lightCd>0 ? `쿨 ${G.lightCd.toFixed(1)}s` : '은총 20');
+    drawControlButton(BTNS.wind, '🌬', '바람',
+      G.windActive>0, !canWind && G.windActive<=0,
+      G.windActive>0 ? `${Math.ceil(G.windActive)}s` : '은총 30');
+    drawControlButton(BTNS.summon, '👼', '소환',
+      G.allyActive>0, !canSummon && G.allyActive<=0,
+      G.allyActive>0 ? `${Math.ceil(G.allyActive)}s` : '은총 50');
+
+    // --- Row 4: 방어 스킬 + 일시정지 ---
+    const canShield = G.grace>=40 && G.shieldActive<=0;
+    const canRevive = G.grace>=100 && G.reviveActive<=0;
+    drawControlButton(BTNS.shield, '🛡', '방패',
+      G.shieldActive>0, !canShield && G.shieldActive<=0,
+      G.shieldActive>0 ? `${Math.ceil(G.shieldActive)}s` : '은총 40');
     drawControlButton(BTNS.revive, '✝', '부활',
       G.reviveActive>0, !canRevive && G.reviveActive<=0,
       G.reviveActive>0 ? `${G.reviveActive.toFixed(1)}s` : '은총 100');
@@ -1194,6 +1462,15 @@
         else if(ptInBtn(p, BTNS.special) && canCast){
           castGodsLight(); G.click=false;
         }
+        else if(ptInBtn(p, BTNS.wind) && canWind){
+          castHolyWind(); G.click=false;
+        }
+        else if(ptInBtn(p, BTNS.summon) && canSummon){
+          castSummon(); G.click=false;
+        }
+        else if(ptInBtn(p, BTNS.shield) && canShield){
+          castShield(); G.click=false;
+        }
         else if(ptInBtn(p, BTNS.revive) && canRevive){
           G.grace -= 100;
           G.hp = G.hpMax;
@@ -1215,6 +1492,32 @@
   }
 
   // 업그레이드 버튼 공통 드로잉
+  // 무기 진화 선택 버튼
+  function drawEvolveBtn(x,y,w,h,icon,label,etype){
+    const hover = G.mx>=x && G.mx<=x+w && G.my>=y && G.my<=y+h;
+    ctx.save();
+    ctx.fillStyle = hover ? 'rgba(253,224,71,0.35)' : 'rgba(168,85,247,0.3)';
+    roundRect(x,y,w,h,8,true);
+    ctx.strokeStyle = hover ? '#fde047' : '#a855f7';
+    ctx.lineWidth = 2;
+    roundRect(x,y,w,h,8,false,true);
+    ctx.fillStyle = '#fde047';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='bold 18px sans-serif';
+    ctx.fillText(icon, x+w/2, y+h/2-10);
+    ctx.font='bold 11px sans-serif';
+    ctx.fillText(label, x+w/2, y+h/2+8);
+    ctx.font='8px sans-serif';
+    ctx.fillStyle='#cbd5e1';
+    ctx.fillText(etype==='pierce'?'2체 관통':'범위 폭발', x+w/2, y+h/2+20);
+    ctx.restore();
+    if(hover && G.click){
+      G.evolved = true;
+      G.evolveType = etype;
+      G.click = false;
+    }
+  }
+
   function drawUpgradeButton(b, icon, label, current, cost, maxed){
     const afford = G.grace >= cost && !maxed;
     ctx.save();
@@ -1227,16 +1530,16 @@
     roundRect(b.x, b.y, b.w, b.h, 10, false, true);
     ctx.fillStyle = afford ? '#fde047' : '#6b7280';
     ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.font='bold 22px sans-serif';
-    ctx.fillText(icon, b.x+b.w/2, b.y+16);
-    ctx.font='bold 13px sans-serif';
-    ctx.fillText(label, b.x+b.w/2, b.y+36);
+    ctx.font='bold 18px sans-serif';
+    ctx.fillText(icon, b.x+b.w/2, b.y+13);
+    ctx.font='bold 11px sans-serif';
+    ctx.fillText(label, b.x+b.w/2, b.y+29);
     ctx.fillStyle = afford ? '#cbd5e1' : '#4b5563';
-    ctx.font='10px sans-serif';
-    ctx.fillText(current, b.x+b.w/2, b.y+52);
+    ctx.font='9px sans-serif';
+    ctx.fillText(current, b.x+b.w/2, b.y+42);
     ctx.fillStyle = maxed ? '#6b7280' : (afford ? '#fde047' : '#6b7280');
-    ctx.font='bold 12px sans-serif';
-    ctx.fillText(maxed ? 'MAX' : `✨${cost}`, b.x+b.w/2, b.y+71);
+    ctx.font='bold 11px sans-serif';
+    ctx.fillText(maxed ? 'MAX' : `✨${cost}`, b.x+b.w/2, b.y+56);
     ctx.restore();
   }
 
@@ -1258,14 +1561,15 @@
     roundRect(b.x, b.y, b.w, b.h, 14, false, true);
     ctx.fillStyle = disabled ? '#6b7280' : '#fde047';
     ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.font='bold 42px sans-serif';
-    ctx.fillText(icon, b.x + b.w/2, b.y + b.h/2 - 6);
+    const iconSize = b.h > 100 ? 42 : (b.h > 70 ? 30 : 24);
+    ctx.font=`bold ${iconSize}px sans-serif`;
+    ctx.fillText(icon, b.x + b.w/2, b.y + b.h/2 - (b.h>100?6:4));
     ctx.fillStyle = disabled ? '#6b7280' : '#cbd5e1';
-    ctx.font='bold 12px sans-serif';
-    ctx.fillText(label, b.x + b.w/2, b.y + b.h - 20);
+    ctx.font=`bold ${b.h>100?12:10}px sans-serif`;
+    ctx.fillText(label, b.x + b.w/2, b.y + b.h - (b.h>100?20:14));
     if(sub){
-      ctx.font='10px sans-serif';
-      ctx.fillText(sub, b.x + b.w/2, b.y + b.h - 8);
+      ctx.font=`${b.h>100?10:8}px sans-serif`;
+      ctx.fillText(sub, b.x + b.w/2, b.y + b.h - (b.h>100?8:4));
     }
     ctx.restore();
   }
@@ -1326,6 +1630,9 @@
         damage: a.dmg * G.upg.dmg * reviveMult,
         wtype: a.w, color: a.color,
         holy: reviveMult>1,
+        maxHits: G.evolved && G.evolveType==='pierce' ? 2 : 1,
+        explode: G.evolved && G.evolveType==='explode',
+        hitSet: new Set(),
       });
     }
   }
@@ -1333,13 +1640,16 @@
   function spawnEnemy(){
     let type;
     const r = Math.random();
-    if(G.round>=4 && r<0.18) type='satan';
-    else if(G.round>=2 && r<0.40) type='demon';
-    else if(r<0.72) type='imp';
+    if(G.round>=4 && r<0.15) type='satan';
+    else if(G.round>=2 && r<0.32) type='demon';
+    else if(G.round>=2 && r<0.40) type='healer';
+    else if(r<0.55) type='imp';
+    else if(r<0.72) type='shielder';
     else type='skel';
 
     const base = ENEMIES[type];
     const mult = Math.pow(1.10, G.round-1); // 10% 씩 강해짐
+    const hardMult = G.difficulty==='hard' ? 1.5 : 1;
     const y = base.fly
       ? FLY_Y_MIN + Math.random()*(FLY_Y_MAX-FLY_Y_MIN)
       : GROUND_Y + (Math.random()*20-10);
@@ -1347,28 +1657,31 @@
       type,
       x: W+30,
       y,
-      hp: base.hp*mult,
-      maxHp: base.hp*mult,
+      hp: base.hp*mult*hardMult,
+      maxHp: base.hp*mult*hardMult,
       speed: base.spd * (1 + (G.round-1)*0.04),
       size: base.size,
       color: base.color,
       dmg: Math.ceil(base.dmg*mult),
       reward: Math.ceil(base.reward*mult),
       fly: base.fly,
+      shielded: type==='shielder',
     });
   }
 
   function spawnBoss(kind){
     const b = BOSSES[kind];
     const mult = Math.pow(1.10, G.round-1);
+    const hardMult = G.difficulty==='hard' ? 1.5 : 1;
+    const bossY = (kind==='devil'||kind==='beelzebub') ? GROUND_Y-15 : GROUND_Y;
     G.enemies.push({
       type: kind,
       isBoss: true,
       label: b.label,
       x: W + 60,
-      y: kind==='devil' ? GROUND_Y-15 : GROUND_Y,
-      hp: b.hp * mult,
-      maxHp: b.hp * mult,
+      y: bossY,
+      hp: b.hp * mult * hardMult,
+      maxHp: b.hp * mult * hardMult,
       speed: b.spd,
       size: b.size,
       color: b.color,
@@ -1391,11 +1704,11 @@
   }
 
   function castGodsLight(){
-    if(G.grace < 10 || G.lightCd > 0) return;
-    G.grace -= 10;
+    if(G.grace < 20 || G.lightCd > 0) return;
+    G.grace -= 20;
     G.light = 0.7;
     G.lightCd = 0.9;
-    const bigDmg = 60 * G.upg.dmg * (G.reviveActive>0?5:1);
+    const bigDmg = 42 * G.upg.dmg * (G.reviveActive>0?5:1);
     for(const e of G.enemies){
       e.hp -= bigDmg;
       spawnHit(e.x, e.y, '#fde047');
@@ -1409,7 +1722,65 @@
     G.shake = 0.3;
   }
 
-  // 부활: 성이 부서질 때 자동 발동 (성령 100 필요)
+  // 성령의 바람: 적 이동속도 50% 감소 20초
+  function castHolyWind(){
+    if(G.grace < 30 || G.windActive > 0) return;
+    G.grace -= 30;
+    G.windActive = 20;
+    G.windAnim = 1.5;
+    G.shake = 0.2;
+    // 바람 파티클
+    for(let i=0;i<25;i++){
+      G.parts.push({
+        x: W+20, y: Math.random()*GAME_H,
+        vx: -(300+Math.random()*200),
+        vy: (Math.random()-0.5)*60,
+        life:1.5, maxLife:1.5,
+        color: i%2===0 ? '#93c5fd' : '#dbeafe', size:4,
+      });
+    }
+  }
+
+  // 기도의 방패: 성벽 피해 70% 감소 10초
+  function castShield(){
+    if(G.grace < 40 || G.shieldActive > 0) return;
+    G.grace -= 40;
+    G.shieldActive = 10;
+    G.shieldAnim = 1.2;
+    G.shake = 0.15;
+    for(let i=0;i<15;i++){
+      G.parts.push({
+        x: 85 + (Math.random()-0.5)*120, y: 350 + Math.random()*100,
+        vx:(Math.random()-0.5)*60, vy:-(40+Math.random()*60),
+        life:1.2, maxLife:1.2,
+        color: i%2===0 ? '#60a5fa' : '#dbeafe', size:4,
+      });
+    }
+  }
+
+  // 동료 소환: 랜덤 사도 15초간 함께 공격
+  function castSummon(){
+    if(G.grace < 50 || G.allyActive > 0) return;
+    G.grace -= 50;
+    // 현재 사도와 다른 랜덤 사도 선택
+    let idx;
+    do { idx = Math.floor(Math.random()*12); } while(idx === G.sel);
+    G.allyIdx = idx;
+    G.allyX = APO_XMIN + Math.random()*(APO_XMAX-APO_XMIN);
+    G.allyActive = 15;
+    G.allyFireCd = 0;
+    G.shake = 0.1;
+    for(let i=0;i<12;i++){
+      G.parts.push({
+        x: G.allyX, y: APO_Y,
+        vx:(Math.random()-0.5)*150, vy:-(80+Math.random()*100),
+        life:0.8, maxLife:0.8,
+        color:'#fde047', size:3,
+      });
+    }
+  }
+
+  // 부활
   function tryResurrect(){
     if(G.grace < 100) return false;
     G.grace -= 100;
@@ -1431,11 +1802,24 @@
     return true;
   }
 
-  function isBossRound(r){ return r===3 || r===5; }
-  function bossKindFor(r){ return r===3 ? 'snake' : r===5 ? 'devil' : null; }
+  function isBossRound(r){
+    if(G.difficulty==='hard') return r===3||r===5||r===8||r===10;
+    return r===3||r===5;
+  }
+  function bossKindFor(r){
+    if(r===3) return 'snake';
+    if(G.difficulty==='hard'){
+      if(r===5) return 'devil';
+      if(r===8) return 'judas';
+      if(r===10) return 'beelzebub';
+    } else {
+      if(r===5) return 'devil';
+    }
+    return null;
+  }
 
   function advanceRound(){
-    if(G.round>=5){
+    if(G.round>=G.maxRound){
       finishGame(true);
       return;
     }
@@ -1461,6 +1845,11 @@
     if(G.lightCd>0) G.lightCd -= dt;
     if(G.reviveActive>0) G.reviveActive -= dt;
     if(G.reviveAnim>0) G.reviveAnim -= dt;
+    if(G.windActive>0) G.windActive -= dt;
+    if(G.windAnim>0) G.windAnim -= dt;
+    if(G.shieldActive>0) G.shieldActive -= dt;
+    if(G.shieldAnim>0) G.shieldAnim -= dt;
+    if(G.allyActive>0) G.allyActive -= dt;
     if(G.roundBanner>0) G.roundBanner -= dt;
 
     if(G.state==='PLAYING'){
@@ -1519,12 +1908,60 @@
         }
       }
 
-      // 적 업데이트
+      // 동료 사도 공격
+      if(G.allyActive > 0){
+        G.allyFireCd -= dt;
+        if(G.allyFireCd <= 0){
+          const allyA = APOSTLES[G.allyIdx];
+          let best=null, bd=Infinity;
+          for(const e of G.enemies){
+            if(e.x < G.allyX-10) continue;
+            const dx=e.x-G.allyX, dy=e.y-APO_Y;
+            const d=dx*dx+dy*dy;
+            if(d<bd){ bd=d; best=e; }
+          }
+          if(best){
+            const dx=best.x-G.allyX, dy=best.y-APO_Y;
+            const ang=Math.atan2(dy,dx);
+            G.projs.push({
+              x:G.allyX, y:APO_Y,
+              vx:Math.cos(ang)*560, vy:Math.sin(ang)*560,
+              angle:ang, spin:14,
+              damage: allyA.dmg,
+              wtype: allyA.w, color: allyA.color,
+              holy:false, maxHits:1, hitSet:new Set(),
+            });
+            G.allyFireCd = allyA.rate;
+          }
+        }
+      }
+
+      // 치유 악마: 주변 적 회복
       for(const e of G.enemies){
-        e.x -= e.speed*dt;
+        if(e.type==='healer' && !e.dead){
+          if(!e.healCd) e.healCd = 0;
+          e.healCd -= dt;
+          if(e.healCd <= 0){
+            e.healCd = 2.0;
+            for(const o of G.enemies){
+              if(o === e || o.dead) continue;
+              const dx=o.x-e.x, dy=o.y-e.y;
+              if(dx*dx+dy*dy < 100*100){
+                o.hp = Math.min(o.maxHp, o.hp + 5);
+              }
+            }
+          }
+        }
+      }
+
+      // 적 업데이트
+      const windMult = G.windActive > 0 ? 0.5 : 1;
+      for(const e of G.enemies){
+        e.x -= e.speed * windMult * dt;
         const wallX = e.fly ? WALL_X_FLY : WALL_X;
         if(e.x <= wallX){
-          G.hp -= e.dmg;
+          const shieldMult = G.shieldActive>0 ? 0.3 : 1;
+          G.hp -= e.dmg * shieldMult;
           G.shake = e.isBoss ? 0.6 : 0.35;
           G.flash = e.isBoss ? 0.35 : 0.2;
           if(e.isBoss){
@@ -1534,8 +1971,7 @@
           }
           if(G.hp<=0){
             G.hp=0;
-            if(tryResurrect()) { /* 부활 성공 */ }
-            else { finishGame(false); return; }
+            finishGame(false); return;
           }
         }
       }
@@ -1561,12 +1997,39 @@
         p.x += p.vx*dt;
         p.y += p.vy*dt;
         p.angle += p.spin*dt;
+        if(!p.hitSet) p.hitSet = new Set();
+        if(!p.maxHits) p.maxHits = 1;
         for(const e of G.enemies){
+          if(p.hitSet.has(e)) continue;
           const dx=p.x-e.x, dy=p.y-e.y;
           if(dx*dx+dy*dy < (e.size+7)*(e.size+7)){
+            if(e.shielded){
+              e.shielded = false;
+              spawnHit(p.x, p.y, '#d4d4d8');
+              p.hitSet.add(e);
+              if(p.hitSet.size >= p.maxHits) p.dead = true;
+              break;
+            }
             e.hp -= p.damage;
             spawnHit(p.x, p.y, p.color);
-            p.dead = true;
+            p.hitSet.add(e);
+            if(p.explode){
+              for(const o of G.enemies){
+                if(o===e||o.dead) continue;
+                const ox=o.x-e.x, oy=o.y-e.y;
+                if(ox*ox+oy*oy < 80*80){
+                  o.hp -= p.damage*0.4;
+                  spawnHit(o.x,o.y,'#f97316');
+                  if(o.hp<=0){
+                    o.dead=true;
+                    G.grace+=o.reward;
+                    G.score+=o.reward;
+                    spawnDeath(o.x,o.y,o.color);
+                  }
+                }
+              }
+            }
+            if(p.hitSet.size >= p.maxHits) p.dead = true;
             if(e.hp<=0){
               e.dead = true;
               G.grace += e.reward;
@@ -1669,6 +2132,45 @@
 
     // 사도
     drawApostle(G.px, G.py, a, 1.25);
+
+    // 동료 사도
+    if(G.allyActive > 0 && G.allyIdx >= 0){
+      const allyA = APOSTLES[G.allyIdx];
+      const pulse = (Math.sin(performance.now()/200)+1)/2;
+      ctx.save();
+      ctx.globalAlpha = 0.7 + pulse*0.3;
+      drawApostle(G.allyX, APO_Y, allyA, 1.0);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      // 이름 표시
+      ctx.fillStyle = allyA.color;
+      ctx.font='bold 9px sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText(allyA.name, G.allyX, APO_Y-40);
+    }
+
+    // 기도의 방패 이펙트
+    if(G.shieldActive > 0){
+      const st = Math.min(1, G.shieldActive/2);
+      ctx.strokeStyle=`rgba(96,165,250,${0.4*st})`;
+      ctx.lineWidth=4;
+      ctx.beginPath();
+      ctx.ellipse(85, 430, 100, 80, 0, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle=`rgba(96,165,250,${0.08*st})`;
+      ctx.beginPath();
+      ctx.ellipse(85, 430, 100, 80, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+    if(G.shieldAnim > 0){
+      const t = G.shieldAnim/1.2;
+      ctx.fillStyle=`rgba(96,165,250,${0.3*t})`;
+      ctx.fillRect(0,0,W,GAME_H);
+      ctx.fillStyle=`rgba(255,255,255,${t})`;
+      ctx.font='bold 28px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('🛡 기도의 방패 🛡', W/2, 260);
+    }
 
     // 적
     for(const e of G.enemies) drawEnemy(e);
@@ -1773,6 +2275,36 @@
       ctx.fillText('✝ 부활 ✝', W/2, 220);
     }
 
+    // 성령의 바람 이펙트
+    if(G.windActive>0){
+      const wt = Math.min(1, G.windActive/2); // 마지막 2초 페이드아웃
+      ctx.fillStyle=`rgba(147,197,253,${0.08*wt})`;
+      ctx.fillRect(0,0,W,GAME_H);
+      // 바람 줄기
+      ctx.strokeStyle=`rgba(191,219,254,${0.3*wt})`;
+      ctx.lineWidth=2;
+      for(let i=0;i<8;i++){
+        const t = (performance.now()/600 + i*0.4) % 1;
+        const sx = W * t;
+        const sy = 50 + (i * 67) % (GAME_H-100);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx-60-Math.random()*30, sy+(Math.random()-0.5)*20);
+        ctx.stroke();
+      }
+    }
+
+    // 바람 발동 연출
+    if(G.windAnim>0){
+      const t = G.windAnim/1.5;
+      ctx.fillStyle=`rgba(147,197,253,${0.4*t})`;
+      ctx.fillRect(0,0,W,GAME_H);
+      ctx.fillStyle=`rgba(255,255,255,${t})`;
+      ctx.font='bold 32px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('🌬 성령의 바람 🌬', W/2, 260);
+    }
+
     // 피격 플래시
     if(G.flash>0){
       ctx.fillStyle=`rgba(220,38,38,${G.flash})`;
@@ -1828,8 +2360,7 @@
     ctx.fillText('✝ 성을 지켜라 ✝', W/2, 185);
     ctx.fillStyle='#cbd5e1';
     ctx.font='13px sans-serif';
-    ctx.fillText('30초 × 5라운드 — 성벽을 지키고', W/2, 215);
-    ctx.fillText('어둠의 군대를 물리치세요', W/2, 234);
+    ctx.fillText('성벽을 지키고 어둠의 군대를 물리치세요', W/2, 218);
 
     // 사도 라인업 (3x4 그리드)
     for(let i=0;i<12;i++){
@@ -1839,9 +2370,13 @@
       drawApostle(x, y, APOSTLES[i], 0.7);
     }
 
-    if(btn(W/2-130, 600, 260, 72, '▶ 게임 시작', '12 사도 중에 선택')){
-      G.state='SELECT';
-      G.previewIdx = -1;
+    if(btn(15, 600, 248, 72, '▶ 쉬움', '5라운드 · 기본 난이도')){
+      G.difficulty='easy'; G.maxRound=5;
+      G.state='SELECT'; G.previewIdx=-1;
+    }
+    if(btn(W-263, 600, 248, 72, '🔥 어려움', '10라운드 · 적 HP 1.5배')){
+      G.difficulty='hard'; G.maxRound=10;
+      G.state='SELECT'; G.previewIdx=-1;
     }
     if(btn(W/2-130, 690, 260, 52, '🏆 Best Scores')){
       G.leaderboard = loadLeaderboard();
@@ -1850,12 +2385,14 @@
 
     // 조작 안내
     ctx.fillStyle='rgba(253,224,71,0.8)';
-    ctx.font='bold 13px sans-serif';
-    ctx.fillText('◀▶ 이동   ✨ 하나님의 빛(10)   ✝ 부활(100)', W/2, 800);
+    ctx.font='bold 12px sans-serif';
+    ctx.fillText('◀▶ 이동  ✨ 빛(20)  🌬 바람(30)  ✝ 부활(100)', W/2, 800);
     ctx.fillStyle='rgba(203,213,225,0.7)';
     ctx.font='11px sans-serif';
     ctx.fillText('터치 · 마우스 · 키보드 모두 지원', W/2, 820);
-    ctx.fillText('적 2배 · HP 2배 · 30초마다 자동 다음 라운드', W/2, 838);
+    ctx.fillStyle='rgba(239,68,68,0.7)';
+    ctx.font='bold 11px sans-serif';
+    ctx.fillText('🔥 어려움: 10라운드 · 8판 가룟 유다 · 10판 바알세붑', W/2, 838);
 
     ctx.fillStyle='rgba(255,255,255,0.4)';
     ctx.font='11px sans-serif';
@@ -2071,10 +2608,10 @@
 
     const dmgLvl = Math.round((G.upg.dmg-1)/0.25);
     const spdLvl = Math.round((G.upg.spd-1)/0.2);
-    const cost_dmg = 20 + dmgLvl*18;
-    const cost_cnt = 40 + (G.upg.cnt-1)*40;
-    const cost_spd = 25 + spdLvl*18;
-    const cost_heal = 30;
+    const cost_dmg = 15 + dmgLvl*12;
+    const cost_cnt = 30 + (G.upg.cnt-1)*25;
+    const cost_spd = 18 + spdLvl*12;
+    const cost_heal = 20;
 
     const cards = [
       { x:70,  title:'⚔ 공격력', sub1:`+25% 강화`, sub2:`현재 x${G.upg.dmg.toFixed(2)}`, cost:cost_dmg, act:()=>{G.upg.dmg+=0.25;} },
@@ -2204,7 +2741,13 @@
 
     ctx.fillStyle='#fff';
     ctx.font='bold 18px sans-serif';
-    ctx.fillText('최종보스 사악한 악마를 물리쳤습니다!', W/2, 210);
+    const winBoss = G.difficulty==='hard' ? '마왕 바알세붑' : '사악한 악마';
+    ctx.fillText(`최종보스 ${winBoss}을 물리쳤습니다!`, W/2, 210);
+    if(G.difficulty==='hard'){
+      ctx.fillStyle='#ef4444';
+      ctx.font='bold 14px sans-serif';
+      ctx.fillText('🔥 HARD MODE CLEAR 🔥', W/2, 235);
+    }
 
     drawApostle(W/2, 380, APOSTLES[G.sel], 2.5);
 
@@ -2244,7 +2787,8 @@
     ctx.fillText('성벽이 무너지고 말았습니다...', W/2, 310);
     ctx.font='15px sans-serif';
     ctx.fillStyle='#cbd5e1';
-    ctx.fillText(`라운드 ${G.round}까지 버텼습니다`, W/2, 345);
+    const modeLabel = G.difficulty==='hard' ? ' (어려움)' : '';
+    ctx.fillText(`라운드 ${G.round}/${G.maxRound}까지 버텼습니다${modeLabel}`, W/2, 345);
 
     ctx.font='bold 28px sans-serif';
     ctx.fillStyle='#fde047';
@@ -2393,7 +2937,8 @@
         ctx.fillText(String(e.round), 445, y);
 
         ctx.font='11px sans-serif';
-        ctx.fillText(e.apostle || '-', W-20, y);
+        const diffTag = e.difficulty==='hard' ? '🔥' : '';
+        ctx.fillText(`${diffTag}${e.apostle || '-'}`, W-20, y);
       }
     }
 
@@ -2421,10 +2966,15 @@
     G.nameInput='';
     G.previewIdx=-1;
     G.reviveActive=0; G.reviveAnim=0;
+    G.windActive=0; G.windAnim=0;
+    G.shieldActive=0; G.shieldAnim=0;
+    G.allyActive=0; G.allyIdx=-1; G.allyX=120; G.allyFireCd=0;
+    G.evolved=false; G.evolveType='';
     G.roundBanner=0;
   }
   function startGame(){
     resetGame();
+    if(G.difficulty==='hard'){ G.hp=150; G.hpMax=150; }
     G.state='PLAYING';
     G.roundBanner = 1.5;
   }
