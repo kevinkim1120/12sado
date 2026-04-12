@@ -2,16 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>12사도 : 성을 지켜라</title>
 <style>
   html, body { margin:0; padding:0; background:#0a0518; height:100%; width:100%; overflow:hidden;
     font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
     -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
-  body { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; }
-  canvas { display:block; background:#1a0f30; border:4px solid #f5d742; border-radius:14px;
-    box-shadow:0 0 60px rgba(245,215,66,0.4); cursor:pointer; max-width:98vw; max-height:90vh;
-    touch-action:none; }
-  #hint { color:#aaa; text-align:center; margin-top:12px; font-size:13px; padding:0 10px; }
+  body { display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:100vh; height:100dvh; overflow:hidden; }
+  canvas { display:block; background:#1a0f30; border:none; border-radius:0;
+    box-shadow:none; cursor:pointer; touch-action:none; }
+  #hint { display:none; }
   #name-input { display:none; position:fixed; background:rgba(0,0,0,0.78);
     color:#fde047; border:3px solid #fde047; border-radius:10px;
     padding:10px 16px; font-size:26px; font-family:monospace; text-align:center;
@@ -27,6 +28,26 @@
   const cvs = document.getElementById('game');
   const ctx = cvs.getContext('2d');
   const W = 540, H = 960;
+
+  // ===== 모바일 풀스크린 리사이즈 =====
+  function resizeCanvas(){
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const ratio = W / H; // 0.5625 (9:16)
+    let cw, ch;
+    if(vw / vh < ratio){
+      cw = vw;
+      ch = vw / ratio;
+    } else {
+      ch = vh;
+      cw = vh * ratio;
+    }
+    cvs.style.width = cw + 'px';
+    cvs.style.height = ch + 'px';
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', ()=> setTimeout(resizeCanvas, 150));
 
   // ===== 레이아웃 상수 =====
   const GAME_H = 560;           // 상단 게임 영역 높이
